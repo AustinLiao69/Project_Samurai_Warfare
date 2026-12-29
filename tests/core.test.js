@@ -36,14 +36,14 @@ test('回合推進：一回合一個月、跨年、階段回政務', () => {
   assert.equal(game.phase, 'POLITICS');
 });
 
-test('回合結算步驟：未實作子系統明示 implemented=false', () => {
+test('回合結算步驟：收入結算已實作（0005）、未接 hooks 明示', () => {
   const game = new GameState();
   game.startGame(buildScenario());
   const territory = require('../modules/territory');
   const r = game.endTurn({ collectAll: () => territory.collectAll(game.data) });
   const income = r.steps.find(s => s.step === '收入結算');
-  assert.equal(income.implemented, false);
-  assert.match(income.message, /尚未實作/);
+  assert.equal(income.implemented, true);
+  assert.match(income.message, /年貢結算/);
 });
 
 test('地圖模式循環：勢力圖→外交形勢圖→分封圖→勢力圖', () => {
@@ -140,7 +140,9 @@ test('API：新遊戲→地圖切換→結束回合（自動存檔）→存讀�
   r = await post('/api/game/end-turn');
   assert.equal(r.snapshot.month, 6);
   assert.equal(r.autoSave.empty, false);
-  assert.ok(r.steps.every(s => s.implemented === false)); // 子系統皆未實作，明示
+  assert.equal(r.steps.find(s=>s.step==='事件結算').implemented, true); // 0004 叛變檢查已實作
+  assert.equal(r.steps.find(s=>s.step==='收入結算').implemented, true); // 0005
+  assert.ok(r.steps.filter(s=>!['事件結算','收入結算','軍事結算'].includes(s.step)).every(s => s.implemented === false));
   r = await post('/api/saves/1', { name: 'API測試' });
   assert.equal(r.slot.name, 'API測試');
   await post('/api/game/end-turn'); // 推進到 7 月
