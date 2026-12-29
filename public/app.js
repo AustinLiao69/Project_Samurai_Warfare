@@ -211,6 +211,12 @@ async function openSlots(mode, fromMainMenu) {
   });
 }
 
+$('#commandToggle').onclick = () => {
+  const bar = $('#commandBar'); const open = bar.hidden;
+  bar.hidden = !open;
+  $('#commandToggle').textContent = open ? '命令列 ▾' : '命令列 ▸';
+  $('#commandToggle').setAttribute('aria-expanded', String(open));
+};
 init();
 
 // ---- 家臣團組織樹（0003）：層級縮排、兵力小計、任命/解除 ----
