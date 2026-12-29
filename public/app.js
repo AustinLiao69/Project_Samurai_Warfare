@@ -38,8 +38,12 @@ document.querySelectorAll('[data-menu]').forEach(btn => {
   btn.onclick = async () => {
     const id = btn.dataset.menu;
     if (id === 'new_game') {
-      const r = await post('/api/game/new');
-      enterGame(r.snapshot, r.map);
+      const f = await api('/api/factions');
+      showDialog('選擇勢力', '<p>永祿三年・桶狹間前夕，選擇你要扮演的勢力：</p>', [
+        ...f.factions.map(x => ({ label: `${x.name}（${x.provinces.join('・')}，金 ${x.gold}）`,
+          onClick: async () => { const r = await post('/api/game/new', { factionId: x.id }); enterGame(r.snapshot, r.map); } })),
+        { label: '取消' },
+      ]);
     } else if (id === 'load_game') {
       openSlots('load', true);
     } else if (id === 'custom_retainer') {
