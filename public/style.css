@@ -16,6 +16,7 @@
   --focus: #ffd97a;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
@@ -36,10 +37,10 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 
 /* ---- 主選單：直書標題＋朱印是唯一的視覺主張 ---- */
 #mainMenu { min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; padding: 2rem 1rem; text-align: center; }
+  justify-content: flex-start; padding: 1.2rem 1rem 2rem; text-align: center; }
 .title-wrap { display: flex; align-items: flex-start; gap: 1rem; }
 #mainMenu h1 {
-  writing-mode: vertical-rl; font-size: clamp(2.6rem, 10vw, 4.2rem);
+  writing-mode: vertical-rl; font-size: clamp(2.2rem, 9vw, 3.4rem);
   letter-spacing: .35em; margin: 0; font-weight: 700;
   text-shadow: 0 2px 18px rgba(0,0,0,.8);
 }
