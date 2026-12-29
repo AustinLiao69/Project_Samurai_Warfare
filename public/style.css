@@ -101,6 +101,7 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 #localMap th { background: rgba(176,141,87,.35); }
 
 /* 常駐命令列：底部固定 8 項，手機 4×2 */
+#commandToggle { position: sticky; bottom: 0; width: 100%; letter-spacing: .2em; background: var(--sumi); border-top: 2px solid var(--kincha); border-radius: 0; }
 #commandBar { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(8, 1fr);
   gap: .45rem; padding: .55rem; background: var(--sumi); border-top: 2px solid var(--kincha); }
 #commandBar button { letter-spacing: .08em; padding: .5em .2em; }
@@ -128,7 +129,8 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
   #politicsMenu > button { flex: 1 1 30%; text-align: center; }
   #politicsMenu .sub { flex-basis: 100%; margin-left: 0; flex-direction: row; flex-wrap: wrap; }
   #politicsMenu .sub button { flex: 1 1 45%; }
-  #commandBar { grid-template-columns: repeat(4, 1fr); }
+  #commandToggle { position: sticky; bottom: 0; width: 100%; letter-spacing: .2em; background: var(--sumi); border-top: 2px solid var(--kincha); border-radius: 0; }
+#commandBar { grid-template-columns: repeat(4, 1fr); }
   #hud { font-size: .92rem; gap: .3rem .9rem; }
 }
 @media (prefers-reduced-motion: reduce) {
