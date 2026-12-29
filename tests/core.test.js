@@ -140,7 +140,8 @@ test('API：新遊戲→地圖切換→結束回合（自動存檔）→存讀�
   r = await post('/api/game/end-turn');
   assert.equal(r.snapshot.month, 6);
   assert.equal(r.autoSave.empty, false);
-  assert.ok(r.steps.every(s => s.implemented === false)); // 子系統皆未實作，明示
+  assert.equal(r.steps.find(s=>s.step==='事件結算').implemented, true); // 0004 叛變檢查已實作
+  assert.ok(r.steps.filter(s=>s.step!=='事件結算').every(s => s.implemented === false));
   r = await post('/api/saves/1', { name: 'API測試' });
   assert.equal(r.slot.name, 'API測試');
   await post('/api/game/end-turn'); // 推進到 7 月
