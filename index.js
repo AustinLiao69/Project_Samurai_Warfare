@@ -34,8 +34,14 @@ app.get('/api/menu', (req, res) => {
   ], commandBar: COMMAND_BAR, politicsMenu: POLITICS_MENU, snapshot: game.snapshot() });
 });
 
+app.get('/api/factions', (req, res) => {
+  const { buildScenario } = require('./core/scenario');
+  const d = buildScenario();
+  res.json({ factions: d.factions.map(f => ({ id: f.id, name: f.name, crest: f.crest, gold: f.gold, militarySupply: f.militarySupply,
+    provinces: d.provinces.filter(p => p.factionId === f.id).map(p => p.name) })) });
+});
 app.post('/api/game/new', (req, res) => {
-  const data = saveSystem.initNewGame();
+  const data = saveSystem.initNewGame(req.body && req.body.factionId);
   res.json({ success: true, snapshot: game.startGame(data), map: game.mapView() });
 });
 app.get('/api/game/state', (req, res) => {
