@@ -145,6 +145,7 @@ class GameState {
     run('收入結算', hooks && hooks.collectAll);
     run('評議觸發檢查', hooks && hooks.councilCheck);
     run('情報階段', hooks && hooks.intelligence);
+    run('軍事結算', hooks && hooks.military);
     // 時間推進：一回合＝一個月
     this.data.currentTurn += 1;
     this.data.currentMonth += 1;
