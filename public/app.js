@@ -31,7 +31,8 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
+  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-home','戰國三代記'],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
+  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -268,7 +269,7 @@ function buildPages() {
     const sec = document.createElement('section');
     sec.className = 'page module-page'; sec.id = 'page-' + name;
     sec.innerHTML = '<button class="back-home">← 回主頁面</button>' +
-      `<h2 class="page-title">${label}</h2><p class="ret-meta">往左滑回主頁面，或點上方按鈕。</p>`;
+      `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
     pages.appendChild(sec);
   });
