@@ -166,7 +166,6 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 
 .mod-lines{line-height:1.7;padding-left:1.2rem}.mod-form{margin-top:1rem}
 #moduleMenu button{min-height:44px;width:100%;margin:.2rem 0}
-#politicsMenu[hidden], #moduleMenu[hidden] { display: none !important; }
 
 /* ---- 左右滑動頁面：主頁面＋家臣團＋各軍務頁 ---- */
 #pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -215,3 +214,5 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 .mod-lines li { background: rgba(246,236,208,.08); border-left: 4px solid var(--kincha);
   padding: .45rem .7rem; margin-bottom: .4rem; list-style: none; }
 .mod-lines { padding-left: 0; }
+#politicsMenu[hidden], #moduleMenu[hidden], #intelMenu[hidden], #settingsMenu[hidden] { display: none !important; }
+#moduleMenu, #intelMenu, #settingsMenu { display: flex; flex-direction: column; gap: .45rem; }
