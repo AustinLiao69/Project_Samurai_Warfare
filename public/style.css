@@ -1,0 +1,133 @@
+/* 《戰國三代記》UI — 設計決定（frontend-design + ui-ux-pro-max）
+   主題：戰情室裡攤開的古風地圖（0002 §四）。大膽只花在一處：
+   主選單直書標題＋朱印；其餘安靜克制。
+   色票 token：墨 sumi / 燭光房間 room / 紙 washi / 朱 shu / 金茶 kincha / 藍染 ai
+   品質底線（ui-ux-pro-max）：觸控目標 ≥44px、間距 ≥8px、focus 可見、
+   對比 ≥4.5:1、手機無橫向捲動、prefers-reduced-motion。 */
+:root {
+  --sumi: #241a10;        /* 墨：深色面板 */
+  --room: #17100a;        /* 燭光昏暗的作戰會議室 */
+  --washi: #e9d9ae;       /* 和紙地圖面 */
+  --washi-deep: #cdb27e;  /* 紙邊陰影 */
+  --ink-on-paper: #38280f;
+  --shu: #a93226;         /* 朱：印章與結束回合 */
+  --kincha: #b08d57;      /* 金茶：邊框與次要文字 */
+  --parchment-text: #f2e7cd;
+  --focus: #ffd97a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  background: radial-gradient(120% 90% at 50% 0%, #2e2114 0%, var(--room) 70%);
+  color: var(--parchment-text); line-height: 1.55; font-size: 16px;
+}
+button {
+  font: inherit; cursor: pointer; min-height: 44px; padding: .5em 1em;
+  background: #3d2c1a; color: var(--parchment-text);
+  border: 1px solid var(--kincha); border-radius: 3px;
+  transition: background .15s ease;
+}
+button:hover { background: #513b22; }
+button:focus-visible, .province:focus-visible, input:focus-visible {
+  outline: 3px solid var(--focus); outline-offset: 2px;
+}
+input { font: inherit; min-height: 44px; padding: .4em .6em; }
+
+/* ---- 主選單：直書標題＋朱印是唯一的視覺主張 ---- */
+#mainMenu { min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 2rem 1rem; text-align: center; }
+.title-wrap { display: flex; align-items: flex-start; gap: 1rem; }
+#mainMenu h1 {
+  writing-mode: vertical-rl; font-size: clamp(2.6rem, 10vw, 4.2rem);
+  letter-spacing: .35em; margin: 0; font-weight: 700;
+  text-shadow: 0 2px 18px rgba(0,0,0,.8);
+}
+.seal { writing-mode: vertical-rl; background: var(--shu); color: #fff7e8;
+  padding: .5em .3em; letter-spacing: .3em; font-size: .95rem; border-radius: 3px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.subtitle { color: var(--kincha); letter-spacing: .35em; margin: 1.2rem 0 0; }
+.menu { display: flex; flex-direction: column; gap: .7rem; width: min(17rem, 86vw); margin: 2.2rem 0 0; }
+.menu button { font-size: 1.15rem; letter-spacing: .25em; padding: .65em; background: rgba(61,44,26,.75); }
+#menuPanel { max-width: 34rem; text-align: left; }
+
+/* ---- 遊戲畫面 ---- */
+#hud { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: .55rem 1rem;
+  background: var(--sumi); border-bottom: 2px solid var(--kincha); font-size: .98rem; }
+#layout { display: flex; align-items: stretch; min-height: calc(100dvh - 8.2rem); }
+
+/* 政務選單：左欄卷軸 */
+#politicsPanel { width: 13.5rem; flex: none; padding: 1rem .9rem;
+  background: linear-gradient(90deg, #1d140b, var(--sumi) 18%, var(--sumi) 82%, #1d140b);
+  border-right: 1px solid var(--kincha); }
+#politicsPanel h2 { margin: 0 0 .7rem; letter-spacing: .4em; font-size: 1.1rem; color: var(--kincha); }
+#politicsMenu { display: flex; flex-direction: column; gap: .45rem; }
+#politicsMenu > button { text-align: left; letter-spacing: .15em; }
+#politicsMenu .sub { display: flex; flex-direction: column; gap: .35rem; margin: .1rem 0 .3rem 1rem; }
+#politicsMenu .sub button { text-align: left; font-size: .92rem; background: #2c2012; }
+#endTurn { width: 100%; margin-top: 1.1rem; background: var(--shu); border-color: #d98880;
+  font-size: 1.08rem; letter-spacing: .3em; }
+#endTurn:hover { background: #c0392b; }
+#log { margin-top: 1rem; font-size: .85rem; color: #cdb27e; white-space: pre-wrap; }
+
+/* 地圖：攤開的和紙，左右卷軸邊 */
+#mapArea { flex: 1; min-width: 0; padding: 1.1rem clamp(.8rem, 3vw, 2rem) 1.6rem; color: var(--ink-on-paper);
+  background:
+    linear-gradient(90deg, var(--washi-deep) 0, transparent 26px, transparent calc(100% - 26px), var(--washi-deep) 100%),
+    radial-gradient(90% 80% at 50% 40%, #f0e0b4 0%, var(--washi) 65%, #dcc48d 100%);
+  box-shadow: inset 0 0 60px rgba(101, 74, 32, .45); }
+#mapTitle { font-size: 1.15rem; font-weight: 700; letter-spacing: .12em; margin-bottom: .9rem;
+  border-bottom: 2px solid rgba(101,74,32,.5); padding-bottom: .45rem; }
+#map { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 100%), 1fr)); gap: 1rem; }
+/* 令制國＝插在地圖上的旗幟色塊 */
+.province { position: relative; border: 2px solid rgba(56,40,15,.75); border-radius: 4px;
+  padding: .9rem 1rem .9rem 1.4rem; color: #fff; cursor: pointer; min-height: 7.5rem;
+  text-shadow: 0 1px 3px rgba(0,0,0,.65); box-shadow: 0 3px 8px rgba(56,40,15,.35); }
+.province::before { content: ""; position: absolute; left: .45rem; top: 0; bottom: 0;
+  width: 4px; background: rgba(0,0,0,.45); border-radius: 2px; }
+.province:hover { filter: brightness(1.08); }
+.province h3 { margin: 0 0 .25rem; font-size: 1.55rem; letter-spacing: .2em; }
+.province .badge { font-size: .92rem; }
+.army { margin-top: .55rem; font-size: .86rem; background: rgba(0,0,0,.38);
+  border-radius: 3px; padding: .25em .55em; }
+.army.rumor { font-style: italic; }
+#localMap { overflow-x: auto; }
+#localMap table { border-collapse: collapse; width: 100%; min-width: 30rem; margin-bottom: 1.1rem;
+  background: rgba(255,250,232,.75); }
+#localMap th, #localMap td { border: 1px solid rgba(101,74,32,.7); padding: .4em .65em; text-align: left; }
+#localMap th { background: rgba(176,141,87,.35); }
+
+/* 常駐命令列：底部固定 8 項，手機 4×2 */
+#commandBar { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(8, 1fr);
+  gap: .45rem; padding: .55rem; background: var(--sumi); border-top: 2px solid var(--kincha); }
+#commandBar button { letter-spacing: .08em; padding: .5em .2em; }
+
+/* 對話框：紙面文書 */
+#overlay { position: fixed; inset: 0; background: rgba(10,6,3,.68);
+  display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 10; }
+#overlay[hidden] { display: none; }
+#dialog { background: linear-gradient(#f6ecd0, #ecdcae); color: var(--ink-on-paper);
+  border: 3px solid #6b543a; border-radius: 6px; padding: 1.2rem;
+  width: min(35rem, 100%); max-height: 86dvh; overflow: auto;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+#dialog h3 { margin-top: 0; letter-spacing: .15em; border-bottom: 1px solid rgba(101,74,32,.6);
+  padding-bottom: .4rem; }
+#dialog button { background: #4a3826; }
+#dialogButtons { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1rem; flex-wrap: wrap; }
+.slot { display: flex; justify-content: space-between; align-items: center; gap: .6rem;
+  border: 1px solid rgba(101,74,32,.7); border-radius: 4px; padding: .45rem .7rem; margin-bottom: .45rem; }
+
+/* 手機：政務改橫向捲動列、地圖在下、命令列 4×2，不重疊不裁切 */
+@media (max-width: 720px) {
+  #layout { flex-direction: column; min-height: 0; }
+  #politicsPanel { width: auto; border-right: none; border-bottom: 1px solid var(--kincha); }
+  #politicsMenu { flex-direction: row; flex-wrap: wrap; }
+  #politicsMenu > button { flex: 1 1 30%; text-align: center; }
+  #politicsMenu .sub { flex-basis: 100%; margin-left: 0; flex-direction: row; flex-wrap: wrap; }
+  #politicsMenu .sub button { flex: 1 1 45%; }
+  #commandBar { grid-template-columns: repeat(4, 1fr); }
+  #hud { font-size: .92rem; gap: .3rem .9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

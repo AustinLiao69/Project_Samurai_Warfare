@@ -1,7 +1,7 @@
 # 《戰國三代記》(Sengoku Sandai-ki)
 
 **Product Owner**: AustinLiao69
-**目標**: 戰國時代單人策略模擬遊戲，以 Godot 4.x + GDScript 開發
+**目標**: 戰國時代單人策略模擬遊戲；目前以 web app（Node.js + Express）開發，Godot 先擱置
 
 ---
 
@@ -10,7 +10,11 @@
 - 規格權威：`00.Documentation/0030.SPECs/0000.Product_SPEC.md`、模組規格
   0001–0011、`10. Development documents/1010.SRS/`（SRS_0002–SRS_0011）
 - 不採用 MVP／階段計畫分法，開發直接以規格模組分 feature branch
-- Godot 正式版尚未開始，`src/` 為預留；目前無可執行遊戲程式
+- 0002 核心系統 web 版已實作：主選單四選項、常駐命令列 8 項、政務 9 項＋子選單、
+  地圖三模式切換＋地方地圖、存讀檔 10 槽＋自動存檔、結束回合推進月份
+- 子系統（家臣團/領國/評議/戰爭軍備/情報）為介面 stub，呼叫回傳「模組未實作」
+- 啟動：`npm install && npm start`（port `process.env.PORT || 5000`）；測試：`npm test`
+- Godot 先擱置，`src/` 為預留
 
 ## Branch
 
@@ -29,11 +33,12 @@
 ├── 0030.SPECs/                ← 0000.Product_SPEC ~ 0011.武將評價模組
 ├── 0040.Project documents/    ← PM001、PM003、PM004、PM009、武將名單、User story
 ├── 0070.Reviews/  0080.Reports/  0090.Miscellaneous/
-10. Development documents/1010.SRS/   ← SRS_0002~SRS_0011（GDScript 介面規格）
+10. Development documents/1010.SRS/   ← SRS_0002~SRS_0011（模組 SRS）
 80.Character potrait/  81.Prompt_Character/
 .claude/                              ← Claude Code Game Studios（72 skills）
 .agents/skills/                       ← Matt Pocock 27 + UI design 3
-design/  docs/  production/  src/（Godot 預留）
+design/  docs/  production/  src/（Godot 預留，擱置中）
+index.js  core/  modules/  public/  tests/  saves/   ← web app（Node+Express）
 9999.工作日誌.csv                      ← 所有工作記錄
 ```
 
@@ -43,7 +48,7 @@ design/  docs/  production/  src/（Godot 預留）
 
 - **武將四面向**：軍事 / 智謀 / 政治 / 魅力（玩家僅見文字評語，不見數值）
 - **忠誠度**：唯一忠誠指標，6 個等級（臣服如山→潛在叛徒）
-- **正式版**：Godot 4.x + GDScript
+- **載體**：web app（Node.js + Express）；Godot 擱置
 
 ---
 

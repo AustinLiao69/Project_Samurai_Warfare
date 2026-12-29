@@ -95,3 +95,4 @@ MM       DD      Description        Progress
 12       29       導入 Matt Pocock skills 27 個與 UI design skills 3 個（frontend-design/ui-ux-pro-max/impeccable 安全版）至 .agents/skills/，共 225 檔       Done
 12       29       README.md 與 replit.md 更新至現況，新增 PM009.Skills使用指南.md       Done
 12       29       刪除 MVP 與階段計畫：移除 PM002 開發藍圖、規格書第 5 章開發階段規劃、00.Documentation/0050.MVP 整包（含 webapp）與 main.py，一切以規格書為準、直接以規格模組分 feature branch       Done
+12       29       0002 核心系統 web 版（Node.js + Express，Godot 擱置）：主選單、常駐命令列、政務選單、地圖三模式、存讀檔 10 槽＋自動存檔、回合推進，子系統介面 stub，測試 12 項全過       Done

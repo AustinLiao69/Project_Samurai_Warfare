@@ -1,0 +1,156 @@
+'use strict';
+// 《戰國三代記》web app 入口（Node.js + Express，比照 repeat 技術棧）
+// 0002 核心系統：主選單、常駐命令列、政務選單、地圖三模式、存讀檔、回合推進。
+const path = require('path');
+const express = require('express');
+const { GameState, COMMAND_BAR, POLITICS_MENU, notImplemented } = require('./core/gameState');
+const { SaveSystem, MAX_SLOTS } = require('./core/saveSystem');
+const retainer = require('./modules/retainer');
+const territory = require('./modules/territory');
+const council = require('./modules/council');
+const military = require('./modules/military');
+const intelligence = require('./modules/intelligence');
+
+const app = express();
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+const saveSystem = new SaveSystem(process.env.SAVE_DIR);
+const game = new GameState();
+
+function requireGame(res) {
+  if (game.inGame) return true;
+  res.status(409).json({ success: false, message: '尚未開始遊戲，請先「從頭開始」或讀取存檔' });
+  return false;
+}
+
+// 主選單四選項（FR-CORE-001）
+app.get('/api/menu', (req, res) => {
+  res.json({ title: '戰國三代記', options: [
+    { id: 'new_game', label: '從頭開始' }, { id: 'load_game', label: '讀取存檔' },
+    { id: 'custom_retainer', label: '自創武將' }, { id: 'titles', label: '稱號一覽' },
+  ], commandBar: COMMAND_BAR, politicsMenu: POLITICS_MENU, snapshot: game.snapshot() });
+});
+
+app.post('/api/game/new', (req, res) => {
+  const data = saveSystem.initNewGame();
+  res.json({ success: true, snapshot: game.startGame(data), map: game.mapView() });
+});
+app.get('/api/game/state', (req, res) => {
+  res.json({ snapshot: game.snapshot(), map: game.inGame ? game.mapView() : null,
+    local: game.localProvinceId ? game.provinceDetail(game.localProvinceId) : null });
+});
+app.post('/api/game/main-menu', (req, res) => res.json({ success: true, ...game.backToMainMenu() }));
+
+// 結束回合：推進月份＋自動存檔（FR-CORE-011）
+app.post('/api/game/end-turn', (req, res) => {
+  if (!requireGame(res)) return;
+  const result = game.endTurn({
+    collectAll: () => territory.collectAll(game.data),
+    councilCheck: () => council.checkAutoTrigger(game.data),
+    intelligence: () => intelligence.processMissions(game.data),
+  });
+  const auto = saveSystem.autoSave(game.data);
+  res.json({ success: true, steps: result.steps, snapshot: result.snapshot, map: game.mapView(), autoSave: auto });
+});
+
+// 地圖切換（FR-CORE-007）與地方地圖（FR-CORE-008）
+app.post('/api/map/switch-mode', (req, res) => {
+  if (!requireGame(res)) return;
+  game.switchMapMode();
+  res.json({ success: true, map: game.mapView(), snapshot: game.snapshot() });
+});
+app.get('/api/map/province/:id', (req, res) => {
+  if (!requireGame(res)) return;
+  const detail = game.enterLocalMap(req.params.id);
+  if (!detail) return res.status(404).json({ success: false, message: '找不到該令制國' });
+  res.json({ success: true, local: detail });
+});
+app.post('/api/map/exit-local', (req, res) => {
+  game.exitLocalMap();
+  res.json({ success: true, map: game.inGame ? game.mapView() : null });
+});
+
+// 政務選單（FR-CORE-004/005）：依 target 委派子系統，未實作明示
+const POLITICS_DISPATCH = {
+  assign_role: (sub, body) => retainer.assignRole(game.data, body.retainerId, body.role),
+  govern_district: (sub, body) => territory.governDistrict(game.data, body.districtId, body),
+  apply_law: () => notImplemented('核心系統・施行法令', 'apply_law'),
+  inspect_territory: () => notImplemented('核心系統・視察地方（事件池待設計 OI-CORE-04）', 'inspect_territory'),
+  hold_ceremony: () => notImplemented('核心系統・舉行典禮', 'hold_ceremony'),
+  open_council: (sub) => council.openCouncil(game.data, sub),
+  recruit_peasants: (sub, body) => military.recruitPeasants(game.data, body.districtId),
+  manage_retainers: (sub, body) => retainer.manageRetainers(game.data, sub, body),
+  grant_territory: (sub, body) => territory.grantTerritory(game.data, body.territoryId, body.retainerId),
+};
+app.get('/api/politics', (req, res) => res.json({ menu: POLITICS_MENU }));
+app.post('/api/politics/:id', (req, res) => {
+  if (!requireGame(res)) return;
+  const item = POLITICS_MENU.find(m => m.id === req.params.id);
+  if (!item) return res.status(404).json({ success: false, message: '找不到該政務' });
+  const sub = (req.body && req.body.sub) || null;
+  if (sub && item.sub.length && !item.sub.includes(sub)) {
+    return res.status(400).json({ success: false, message: `「${item.label}」沒有子選項「${sub}」` });
+  }
+  res.json({ label: item.label, sub, result: POLITICS_DISPATCH[item.id](sub, req.body || {}) });
+});
+
+// 常駐命令列情報面板（FR-CORE-003）
+app.get('/api/info/:kind', (req, res) => {
+  if (!requireGame(res)) return;
+  switch (req.params.kind) {
+    case 'faction': return res.json({ title: '勢力情報', factions: intelligence.factionInfo(game.data) });
+    case 'retainers': return res.json({ title: '武將情報', retainers: retainer.getAll(game.data) });
+    case 'court': return res.json({ title: '朝廷情報', result: intelligence.courtInfo() });
+    case 'shogunate': return res.json({ title: '幕府情報', result: intelligence.shogunateInfo() });
+    default: return res.status(404).json({ success: false, message: '找不到該情報' });
+  }
+});
+
+// 存讀檔（FR-CORE-010/011）：槽位 1..10，0 為自動存檔（唯讀載入）
+app.get('/api/saves', (req, res) => res.json(saveSystem.listSlots()));
+app.post('/api/saves/:slot', (req, res) => {
+  if (!requireGame(res)) return;
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SLOTS) {
+    return res.status(400).json({ success: false, message: `存檔槽位須為 1 至 ${MAX_SLOTS}` });
+  }
+  const info = saveSystem.saveGame(slot, game.data, req.body && req.body.name);
+  res.json({ success: true, slot: info });
+});
+app.post('/api/saves/:slot/load', (req, res) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 0 || slot > MAX_SLOTS) {
+    return res.status(400).json({ success: false, message: `存檔槽位須為 0 至 ${MAX_SLOTS}` });
+  }
+  const data = saveSystem.loadGame(slot);
+  if (!data) return res.status(404).json({ success: false, message: '該槽位沒有存檔' });
+  res.json({ success: true, snapshot: game.startGame(data), map: game.mapView() });
+});
+app.delete('/api/saves/:slot', (req, res) => {
+  const slot = Number(req.params.slot);
+  if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SLOTS) {
+    return res.status(400).json({ success: false, message: `存檔槽位須為 1 至 ${MAX_SLOTS}` });
+  }
+  res.json({ success: saveSystem.deleteSlot(slot) });
+});
+
+// 自創武將（FR-CORE-001；屬性初始值範圍待 0011，OI-CORE-02）與稱號一覽
+app.post('/api/custom-retainer', (req, res) => {
+  const name = ((req.body && req.body.name) || '').trim();
+  if (!name) return res.status(400).json({ success: false, message: '請輸入武將姓名' });
+  const entry = { id: `custom_${Date.now()}`, name, evaluation: '（初始評價待 0011 武將評價模組定義）' };
+  if (game.inGame) game.data.customRetainers.push(entry);
+  res.json({ success: true, retainer: entry,
+    note: game.inGame ? '已加入本局自創武將清單' : '尚未開始遊戲，僅建立名片（開局後再建立才會入局）' });
+});
+app.get('/api/titles', (req, res) => {
+  res.json({ title: '稱號一覽', titles: game.inGame ? game.data.titles : [],
+    note: '稱號解鎖規則尚未設計，目前無已解鎖稱號' });
+});
+
+if (require.main === module) {
+  const port = process.env.PORT || 5000;
+  app.listen(port, '0.0.0.0', () => console.log(`戰國三代記 web app listening on ${port}`));
+}
+module.exports = { app, game, saveSystem };
