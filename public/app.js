@@ -300,12 +300,6 @@ function goToPage(id) {
   const pages = $('#pages'), el = document.getElementById(id);
   if (el) pages.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
 }
-$('#commandToggle').onclick = () => {
-  const bar = $('#settingsMenu'); if (!bar) return; const open = bar.hidden;
-  bar.hidden = !open;
-  $('#commandToggle').textContent = open ? '命令列 ▾' : '命令列 ▸';
-  $('#commandToggle').setAttribute('aria-expanded', String(open));
-};
 init();
 
 // ---- 家臣團組織樹（0003）：層級縮排、兵力小計、任命/解除 ----
