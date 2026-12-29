@@ -42,7 +42,7 @@ function buildScenario() {
         district('owari_kaito', '海東郡', '商業', 150, 200, 65, ['市場']),
         district('owari_niwa', '丹羽郡', '農業', 100, 250, 60, []),
       ]),
-      castle('nagoya', '那古野城', 1, 'oda_nobuhide_legacy', [
+      castle('nagoya', '那古野城', 1, '織田信秀（故）', [
         district('owari_chita', '知多郡', '商業', 110, 150, 55, ['港']),
       ]),
     ]),
