@@ -2,60 +2,60 @@
 
 ## 專案概述
 
-《戰國三代記》是一款以日本戰國時代為背景的深度策略模擬遊戲（PC）。  
-本倉庫目前為設計文件與 PM 管理文件的存放庫，遊戲使用 Godot 4.x + GDScript 開發。
+《戰國三代記》是一款以日本戰國時代為背景的深度策略模擬遊戲（PC）：
+深度的封建社會模擬、家臣團內部政治（忠誠、派系、叛變風險）、
+令制國 → 城 → 郡多層級領地管理、城兵與農兵區分的軍事系統。
 
-## 文件瀏覽器
+- **正式版**：Godot 4.x + GDScript（尚未開始，`src/` 為預留）
+- **目前可玩**：Python + Flask MVP webapp 互動原型（織田 vs 今川、4 城 8 郡）
+- **Product Owner**：AustinLiao69
 
-本倉庫內建一個戰國風格的文件瀏覽 Web 介面，啟動後可在瀏覽器中閱讀所有 Markdown 文件。
+## MVP Webapp 啟動
 
-**啟動指令**：`python3 server.py`（Port 5000）
+```bash
+python3 '00.Documentation/0050.MVP/webapp/app.py'   # Port 5000
+```
+
+主要功能（對應 `00.Documentation/0050.MVP/PM006.MVP_SRS.md`）：
+結束回合結算、郡詳情、設施升級、年貢率調整、攻郡野戰、家臣任命與升遷。
 
 ## 目錄結構
 
 ```
-/
-├── 00.Project documents/     # 所有設計與 PM 文件
-│   ├── PM001.專案章程.md         ← 專案目標、範圍、利害關係人
-│   ├── PM002.開發藍圖與里程碑.md  ← 30 週開發計畫、Sprint 規劃
-│   ├── PM003.風險管理計畫.md      ← 風險登記表、應對策略
-│   ├── PM004.完成定義與驗收標準.md ← DoD、Acceptance Criteria
-│   ├── PM005.技術架構說明.md      ← 系統架構、資料結構、開發規範
-│   ├── 0000.Product_SPEC.md      ← 產品規格
-│   ├── 0001.系統概覽.md           ← 系統模組概覽
-│   ├── 0002-0010.各模組設計.md    ← 各遊戲系統詳細設計
-│   ├── 0090.User story.md        ← 用戶故事
-│   └── 0097.User story map.md    ← 用戶故事地圖
-├── 01.Character potrait/     # 角色設計與 AI 生成 Prompt
-├── 02.Prompt_Character/      # 角色生成 Prompt
-├── docs/                     # 技術工作流文件
-├── src/                      # 遊戲原始碼（Godot 開發中）
-├── server.py                 # 文件瀏覽伺服器
-└── 9999.工作日誌.csv          # 開發工作日誌
+00.Documentation/
+├── 0.對話/                    # 任務往來與回饋紀錄（YYYYMMDD.主題.md）
+├── 0030.SPECs/                # 0000.Product_SPEC ~ 0011.武將評價模組
+├── 0040.Project documents/    # PM001~PM004、PM009、武將名單、User story
+├── 0050.MVP/                  # PM006~PM008 + webapp/（Flask 原型）
+├── 0070.Reviews/              # 審查報告
+├── 0080.Reports/              # 報告
+└── 0090.Miscellaneous/
+10. Development documents/1010.SRS/   # GDScript 介面規格（SRS_0002~SRS_0011）
+70.CCGS Skill Testing Framework/      # Claude Code Game Studios 框架測試工具（optional）
+80.Character potrait/                 # 角色設計與立繪 prompt（0101~0116）
+81.Prompt_Character/                  # 角色生成 prompt
+.claude/                              # Claude Code Game Studios：72 skills + agents
+.agents/skills/                       # Matt Pocock skills 27 + UI design skills 3
+design/  docs/  production/           # 框架配套文件
+src/                                  # Godot 正式版預留（尚未開始）
+main.py                               # 部署入口（gunicorn main:app）
+replit.md                             # Replit 專案狀態與工作規則
+SeniorPM.md                           # 每次任務 SOP（工作日誌、規格、對話紀錄）
+9999.工作日誌.csv                      # 所有工作記錄
 ```
 
-## 技術棧
+## Branch 流程
 
-- **遊戲引擎**：Godot 4.x
-- **開發語言**：GDScript
-- **目標平台**：PC (Windows / macOS / Linux)
-- **文件伺服器**：Python 3 built-in HTTPServer
+- `main`：正式版（目前為舊文件版，整理完成後才更新）
+- `dev`：開發主線（2026-12-29 自 `MVP` 建立）
+- `MVP`：2026-05-01 的 MVP 快照，保留不動
+- 需求一律開新 branch（六碼數字 + `bugfix`/`feature`/`tweak` + 簡述），
+  測試完成後開 PR 併入 `dev`；`dev` 驗收後才併 `main`，publish 須明說。
 
-## 開發現況
+## Skills
 
-- 目前階段：**設計文件凍結期（Week 1-2）**
-- 所有模組設計文件已完成
-- PM 管理文件（PM001-PM005）已完成
-- Godot 遊戲開發尚未開始（待設計凍結後啟動）
-
-## 里程碑摘要
-
-| 里程碑 | 內容 | 週次 |
-|--------|------|------|
-| M0 | 設計凍結 | Week 2 |
-| M1 | 核心系統可運行 | Week 6 |
-| M2 | 領地管理可玩 | Week 9 |
-| M3 | MVP 完成 | Week 13 |
-| M4 | Alpha | Week 18 |
-| M5 | Beta | Week 26 |
-| M7 | 正式發布 | Week 30 |
+開發時運用 `.agents/skills/` 的 Matt Pocock skills（規劃 grill-me／to-spec、
+實作 implement、測試 tdd、檢查 code-review、查 bug diagnosing-bugs）與
+UI design skills（frontend-design、ui-ux-pro-max、impeccable 安全版），
+詳見 `00.Documentation/0040.Project documents/PM009.Skills使用指南.md`。
+`.claude/` 的遊戲開發框架 skills 與上述並存。
