@@ -1,11 +1,136 @@
 'use strict';
-// 領國模組介面 stub（對應 0005 領國模組，尚未實作）
-// 政務「治理郡城」「授予知行」、回合「收入結算」。
-const { notImplemented } = require('../core/gameState');
+// 領國模組（0005 v1.1 / SRS_0005 FR-TER-001~014）：令制國→城→郡、年貢、設施升級、知行、收入結算。
+const intrigue = require('./intrigue');
 const LABEL = '領國（0005）';
-module.exports = {
-  label: LABEL, implemented: false,
-  governDistrict(gameData, districtId, params) { return notImplemented(LABEL, 'govern_district'); },
-  grantTerritory(gameData, territoryId, retainerId) { return notImplemented(LABEL, 'grant_territory'); },
-  collectAll(gameData) { return notImplemented(LABEL, 'collect_all'); },
+const FACILITIES = {
+  agriculture: { label: '農業', names: ['村落', '農村', '農莊'], costs: [0, 100, 300], months: [0, 1, 2] },
+  commerce: { label: '商業', names: ['市集', '商街', '行會'], costs: [0, 120, 360], months: [0, 1, 2] },
+  military: { label: '軍事', names: ['駐屯地', '兵營', '軍陣營'], costs: [0, 150, 400], months: [0, 1, 2] },
 };
+const TYPE_FACILITY = { '農業': 'agriculture', '商業': 'commerce', '軍事': 'military' };
+const fail = m => ({ success: false, implemented: true, message: m });
+function eachDistrict(g, fn) { for (const p of g.provinces) for (const c of p.castles)
+  for (const d of c.districts) fn(d, c, p); }
+function findDistrict(g, id) { let out = null; eachDistrict(g, (d, c, p) => {
+  if (d.id === id) out = { district: d, castle: c, province: p }; }); return out; }
+function ensureDistrict(d) {
+  if (d.taxRate == null) d.taxRate = 0.3;
+  if (d.highTaxTurns == null) d.highTaxTurns = 0;
+  if (!d.facilityLevels) { d.facilityLevels = { agriculture: 1, commerce: 1, military: 1 };
+    const key = TYPE_FACILITY[d.type]; if (key && d.facilities.length) d.facilityLevels[key] = Math.min(3, 1 + d.facilities.length - 1); }
+  if (!d.construction) d.construction = null;
+  if (d.holderId === undefined) d.holderId = null;
+  return d;
+}
+function districtOutput(d) { ensureDistrict(d);
+  const key = TYPE_FACILITY[d.type]; const lv = key ? d.facilityLevels[key] : 1;
+  return Math.round(d.output * (1 + (lv - 1) * 0.5)); }
+function setTaxRate(g, districtId, rate) {
+  const found = findDistrict(g, districtId); if (!found) return fail('找不到該郡');
+  if (found.province.factionId !== g.playerFactionId) return fail('只能設定自家領地的年貢');
+  rate = Number(rate); if (!(rate >= 0.1 && rate <= 0.5)) return fail('年貢比例須為 10%–50%（FR-TER-003）');
+  ensureDistrict(found.district);
+  const deltaPct = Math.abs(rate - found.district.taxRate) * 100;
+  found.district.taxRate = rate;
+  return { success: true, implemented: true, councilTrigger: deltaPct >= 10,
+    message: `${found.district.name}年貢率設為 ${Math.round(rate * 100)}%${deltaPct >= 10 ? '（變動≥10%，應觸發行政評議 0007）' : ''}` };
+}
+function upgradeFacility(g, districtId, category) {
+  const found = findDistrict(g, districtId); if (!found) return fail('找不到該郡');
+  if (found.province.factionId !== g.playerFactionId) return fail('只能升級自家領地設施');
+  const spec = FACILITIES[category]; if (!spec) return fail('設施類別須為 agriculture/commerce/military');
+  const d = ensureDistrict(found.district);
+  if (d.construction) return fail(`${d.name}已有設施建造中（剩 ${d.construction.monthsLeft} 月）`);
+  const lv = d.facilityLevels[category];
+  if (lv >= 3) return fail(`${spec.label}設施已最高級（${spec.names[2]}）`);
+  const cost = spec.costs[lv], months = spec.months[lv];
+  const faction = g.factions.find(f => f.id === g.playerFactionId);
+  if (faction.gold < cost) return fail(`金錢不足（需 ${cost}，現有 ${faction.gold}）`);
+  faction.gold -= cost;
+  d.construction = { category, toLevel: lv + 1, monthsLeft: months };
+  return { success: true, implemented: true,
+    message: `${d.name}${spec.names[lv - 1]}→${spec.names[lv]} 建造開始（耗金 ${cost}，需 ${months} 月，期間舊等級運作）` };
+}
+function collectAll(g) { // FR-TER-004~007,009：月結算、建造進度、忠誠/叛亂風險
+  const faction = g.factions.find(f => f.id === g.playerFactionId);
+  let gold = 0, supply = 0; const notes = [];
+  eachDistrict(g, (d, c, p) => { ensureDistrict(d);
+    if (d.construction) { d.construction.monthsLeft -= 1;
+      if (d.construction.monthsLeft <= 0) { d.facilityLevels[d.construction.category] = d.construction.toLevel;
+        notes.push(`${d.name}${FACILITIES[d.construction.category].names[d.construction.toLevel - 1]}完工`);
+        d.construction = null; } }
+    if (p.factionId !== g.playerFactionId) return;
+    const amount = Math.floor(districtOutput(d) * d.taxRate); // 超出產量保護：比例上限50%<產量
+    if (d.type === '軍事') supply += amount; else gold += amount;
+    if (d.taxRate > 0.3) { d.highTaxTurns += 1;
+      const delta = Math.max(-5, -Math.round((d.taxRate - 0.3) * 50));
+      d.loyalty = Math.max(0, d.loyalty + delta);
+      const risk = Math.round((d.taxRate / 0.5) * d.highTaxTurns * 10); // 叛亂風險%（骨架係數）
+      d.rebellionRisk = risk;
+      if (risk >= 100 && !d.rebelled) { d.rebelled = true; g.events = g.events || [];
+        g.events.push({ type: 'district_rebellion', turn: g.currentTurn, districtId: d.id,
+          message: `${d.name}因高年貢叛亂！` }); notes.push(`${d.name}叛亂`); }
+    } else { d.highTaxTurns = 0; d.rebellionRisk = 0; d.loyalty = Math.min(100, d.loyalty + 1); }
+  });
+  faction.gold += gold; faction.militarySupply += supply;
+  return { success: true, implemented: true, gold, supply,
+    message: `年貢結算：金 +${gold}、軍糧 +${supply}${notes.length ? '；' + notes.join('、') : ''}` };
+}
+function grantTerritory(g, territoryId, retainerId) { // FR-TER-012：郡或城知行
+  const r = g.retainers.find(x => x.id === retainerId);
+  if (!r || r.factionId !== g.playerFactionId) return fail('請選擇自家家臣');
+  let target = null, kind = null;
+  eachDistrict(g, (d, c, p) => { if (d.id === territoryId && p.factionId === g.playerFactionId) { target = d; kind = '郡'; }
+    if (c.id === territoryId && p.factionId === g.playerFactionId) { target = c; kind = '城'; } });
+  if (!target) return fail('找不到自家郡／城');
+  target.holderId = retainerId; r.territoryIds = r.territoryIds || [];
+  if (!r.territoryIds.includes(territoryId)) r.territoryIds.push(territoryId);
+  intrigue.applyLoyaltyDelta(g, retainerId, 15, '授予知行');
+  return { success: true, implemented: true, message: `授予${r.name}${target.name}（${kind}）知行，忠誠上升` };
+}
+function revokeTerritory(g, territoryId) { // FR-TER-013
+  let target = null; eachDistrict(g, (d, c) => {
+    if (d.id === territoryId) target = d; if (c.id === territoryId) target = c; });
+  if (!target || !target.holderId) return fail('該領地無知行持有者');
+  const holder = target.holderId; target.holderId = null;
+  const r = g.retainers.find(x => x.id === holder);
+  if (r) r.territoryIds = (r.territoryIds || []).filter(t => t !== territoryId);
+  intrigue.applyLoyaltyDelta(g, holder, -20, '撤回知行');
+  return { success: true, implemented: true, message: `撤回${target.name}知行，持有者忠誠下降` };
+}
+function ownDistricts(g) { const out = []; eachDistrict(g, (d, c, p) => {
+  if (p.factionId === g.playerFactionId) out.push({ d: ensureDistrict(d), c, p }); }); return out; }
+module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, districtOutput,
+  setTaxRate, upgradeFacility, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict,
+  governDistrict(g, districtId, params) { params = params || {};
+    if (params.action === 'set_tax') return setTaxRate(g, districtId, params.rate);
+    if (params.action === 'upgrade') return upgradeFacility(g, districtId, params.category);
+    return { success: true, implemented: true, message: '治理郡城：請於領國面板操作',
+      districts: ownDistricts(g).map(({ d }) => ({ id: d.id, name: d.name, type: d.type,
+        output: districtOutput(d), taxRate: d.taxRate, loyalty: d.loyalty })) }; },
+  panel(g) { const own = ownDistricts(g);
+    const dOpts = own.map(({ d, c }) => ({ value: d.id, label: `${c.name}・${d.name}` }));
+    return { title: '領國・郡城治理', lines: own.map(({ d, c }) =>
+      `${c.name}（Lv${c.level}，城兵上限 ${c.level * 500}）・${d.name}（${d.type}郡）產出 ${districtOutput(d)}、年貢 ${Math.round(d.taxRate * 100)}%、民心 ${d.loyalty}` +
+      `、設施 農${d.facilityLevels.agriculture}/商${d.facilityLevels.commerce}/軍${d.facilityLevels.military}` +
+      `${d.construction ? `、建造中剩${d.construction.monthsLeft}月` : ''}${d.holderId ? '、知行：' + (g.retainers.find(r=>r.id===d.holderId)||{}).name : ''}`),
+      actions: [
+        { id: 'set_tax', label: '設定年貢率', fields: [
+          { name: 'districtId', label: '郡', options: dOpts },
+          { name: 'rate', label: '比例（0.1–0.5）', type: 'number', value: 0.3 }] },
+        { id: 'upgrade', label: '設施升級', fields: [
+          { name: 'districtId', label: '郡', options: dOpts },
+          { name: 'category', label: '類別', options: Object.entries(FACILITIES).map(([k, v]) => ({ value: k, label: v.label })) }] },
+        { id: 'grant', label: '授予知行（郡）', fields: [
+          { name: 'territoryId', label: '郡', options: dOpts },
+          { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
+            .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
+        { id: 'revoke', label: '撤回知行（郡）', fields: [
+          { name: 'territoryId', label: '郡', options: dOpts }] }],
+      note: '年貢每月結算；高年貢降民心並累積叛亂風險；設施升級需建造月數。' }; },
+  action(g, id, body) {
+    if (id === 'set_tax') return setTaxRate(g, body.districtId, body.rate);
+    if (id === 'upgrade') return upgradeFacility(g, body.districtId, body.category);
+    if (id === 'grant') return grantTerritory(g, body.territoryId, body.retainerId);
+    if (id === 'revoke') return revokeTerritory(g, body.territoryId);
+    return fail('未知操作'); } };
