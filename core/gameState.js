@@ -28,7 +28,7 @@ const COMMAND_BAR = [
 const POLITICS_MENU = [
   { id: 'assign_role', label: '任命官職', target: 'retainer', sub: [] },
   { id: 'govern_district', label: '治理郡城', target: 'territory', sub: [] },
-  { id: 'apply_law', label: '施行法令', target: 'core', sub: [] },
+  { id: 'apply_law', label: '施行法令', target: 'core', sub: ['樂市樂座', '關所廢止', '檢地', '刀狩令'] },
   { id: 'inspect_territory', label: '視察地方', target: 'core',
     sub: ['各郡城狀況'] }, // 點選郡城觸發事件，事件池待設計（OI-CORE-04）
   { id: 'hold_ceremony', label: '舉行典禮', target: 'core',
