@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  buildPolitics(); buildCommandBar(); buildModuleMenu();
+  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildPages();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -130,9 +130,16 @@ function buildPolitics() {
     box.append(btn, subBox);
   });
 }
+const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
+  govern: 'territory', grant_fief: 'territory', levy: 'military', council: 'council' };
 async function runPolitics(item, sub) {
   if (item.id === 'assign_role' || (item.id === 'manage_retainers' && sub === '任免家臣')) {
-    return openRetainerPanel();
+    goToPage('page-retainer'); return openRetainerPanel();
+  }
+  if (POLITICS_PAGE[item.id] && POLITICS_PAGE[item.id] !== 'retainer') {
+    goToPage('page-' + POLITICS_PAGE[item.id]);
+    openModulePanel(POLITICS_PAGE[item.id]);
+    if (!sub) return;
   }
   const r = await post(`/api/politics/${item.id}`, { sub });
   const res = r.result || {};
@@ -215,6 +222,33 @@ async function openSlots(mode, fromMainMenu) {
   });
 }
 
+function buildPages() {
+  const pages = $('#pages');
+  MODULE_BUTTONS.forEach(([name, label]) => {
+    const sec = document.createElement('section');
+    sec.className = 'page module-page'; sec.id = 'page-' + name;
+    sec.innerHTML = '<button class="back-home">← 回主頁面</button>' +
+      `<h2 class="page-title">${label}</h2><p class="ret-meta">往左滑回主頁面，或點上方按鈕。</p>`;
+    sec.querySelector('.back-home').onclick = () => goToPage('page-home');
+    pages.appendChild(sec);
+  });
+  const dots = $('#pageDots');
+  ['主頁面', '家臣團', ...MODULE_BUTTONS.map(x => x[1])].forEach((label, i) => {
+    const d = document.createElement('button'); d.textContent = label; d.className = 'page-dot';
+    d.onclick = () => pages.scrollTo({ left: i * pages.clientWidth, behavior: 'smooth' });
+    dots.appendChild(d);
+  });
+  document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
+    const box = document.getElementById(b.dataset.toggle);
+    box.hidden = !box.hidden;
+    b.textContent = b.textContent.replace(/[▾▸]/, box.hidden ? '▸' : '▾');
+    b.setAttribute('aria-expanded', String(!box.hidden));
+  });
+}
+function goToPage(id) {
+  const pages = $('#pages'), el = document.getElementById(id);
+  if (el) pages.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
+}
 $('#commandToggle').onclick = () => {
   const bar = $('#commandBar'); const open = bar.hidden;
   bar.hidden = !open;
@@ -245,14 +279,14 @@ function renderRetainerPanel(message) {
   const ronin = retainerTree.ronin || [];
   const candidates = [...direct, ...ronin];
   const superiors = flat.filter(x => ['大名', '宿老', '家老', '部將', '侍大將'].includes(x.rank));
-  $('#map').hidden = true; $('#localMap').hidden = true;
-  $('#mapTitle').innerHTML = `家臣團組織 — 全勢力兵力 ${retainerTree.totalForces} ` +
-    '<button id="backMap2">回全國地圖</button>';
-  const el = $('#localMap'); el.hidden = false;
-  el.innerHTML =
+  const el = $('#page-retainer');
+  el.innerHTML = '<button class="back-home">← 回主頁面</button>' +
+    `<h2 class="page-title">家臣團組織 — 全勢力兵力 ${retainerTree.totalForces}</h2>`;
+  el.innerHTML +=
     (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<div class="ret-tree">' + flat.map(x =>
-      `<div class="ret-node" style="margin-left:${Math.min(x.depth * 1.1, 3.3)}rem">
+      `<div class="ret-node" data-depth="${x.depth}" data-node="${x.id}" ${x.depth >= 2 ? 'hidden' : ''} style="margin-left:${Math.min(x.depth * 1.1, 3.3)}rem">` +
+         (x.children && x.children.length ? `<button class="ret-toggle" data-toggle-node="${x.id}" aria-expanded="false">▸</button>` : '') + `
          <span class="ret-rank rank-${x.rank}">${x.rank}</span>
          <strong>${x.name}</strong><span class="ret-meta">${x.lineage}・兵力 ${x.forces}` +
          `${x.children && x.children.length ? `・團總兵力 ${x.groupForces}` : ''}</span>` +
@@ -295,7 +329,16 @@ function renderRetainerPanel(message) {
       if (r.tree) retainerTree = r.tree;
       renderRetainerPanel(r.message);
     }));
-  $('#backMap2').onclick = async () => renderMap((await api('/api/game/state')).map);
+  el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  el.querySelectorAll('[data-toggle-node]').forEach(b => b.onclick = () => {
+    const open = b.getAttribute('aria-expanded') === 'true';
+    b.setAttribute('aria-expanded', String(!open)); b.textContent = open ? '▸' : '▾';
+    const parent = flat.find(x => x.id === b.dataset.toggleNode);
+    const ids = new Set(flattenTree(parent, 0).slice(1).map(y => y.id));
+    el.querySelectorAll('.ret-node').forEach(n => {
+      if (ids.has(n.dataset.node)) n.hidden = open || Number(n.dataset.depth) > parent.depth + 1;
+    });
+  });
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
@@ -304,19 +347,18 @@ function buildModuleMenu() {
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
   MODULE_BUTTONS.forEach(([name, label]) => {
     const b = document.createElement('button'); b.textContent = label;
-    b.onclick = () => openModulePanel(name); box.appendChild(b);
+    b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
   });
 }
 async function openModulePanel(name, message) {
   const r = await api(`/api/modules/${name}`);
-  if (!r.success) return showDialog('模組', `<p>${r.message}</p>`);
+  if (!r.success) return showDialog('軍務', `<p>${r.message}</p>`);
   renderModulePanel(name, r.panel, message);
 }
 function renderModulePanel(name, panel, message) {
-  $('#map').hidden = true;
-  $('#mapTitle').innerHTML = `${panel.title} <button id="backMap3">回全國地圖</button>`;
-  const el = $('#localMap'); el.hidden = false;
-  el.innerHTML = (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+  const el = $('#page-' + name);
+  el.innerHTML = '<button class="back-home">← 回主頁面</button>' +
+    `<h2 class="page-title">${panel.title}</h2>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
@@ -332,5 +374,5 @@ function renderModulePanel(name, panel, message) {
     if (r.snapshot) renderHud(r.snapshot);
     renderModulePanel(name, r.panel || panel, r.message);
   });
-  $('#backMap3').onclick = async () => renderMap((await api('/api/game/state')).map);
+  el.querySelector('.back-home').onclick = () => goToPage('page-home');
 }
