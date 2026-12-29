@@ -97,3 +97,8 @@ MM       DD      Description        Progress
 12       29       刪除 MVP 與階段計畫：移除 PM002 開發藍圖、規格書第 5 章開發階段規劃、00.Documentation/0050.MVP 整包（含 webapp）與 main.py，一切以規格書為準、直接以規格模組分 feature branch       Done
 12       29       0002 核心系統 web 版（Node.js + Express，Godot 擱置）：主選單、常駐命令列、政務選單、地圖三模式、存讀檔 10 槽＋自動存檔、回合推進，子系統介面 stub，測試 12 項全過       Done
 12       29       存檔改 Postgres（pg，同 repeat）：DATABASE_URL 連線、dev/正式 DB 分開＋環境護欄、啟動 migration、dev 無 DB 時 fallback 本機 JSON、正式區無 DB 報錯不 fallback，測試 15 項全過（真 Postgres 待 Replit dev 驗證）       Done
+12       29       0003 家臣團模組：三層級組織（本家/一級宿老家老/二級部將侍大將/組頭）、任命解除回收與名額上限、層級封閉驗證、兵力推算四組合、組織樹 UI、政務任命官職/家臣管理接真邏輯，測試 23 項全過       Done
+12       29       0004 封建權謀：忠誠六級文字分級、情報遮蔽、獎賞、叛變觸發       Done
+12       29       0005 領國：年貢、設施升級、知行、收入結算       Done
+12       29       0006 戰爭軍備：城兵農兵、家臣團出兵、野戰圍城攻城、軍糧士氣、軍費分擔       Done
+12       29       0007 評議：四類議題、表態生成、裁決忠誠、自動觸發、密談室       Done
