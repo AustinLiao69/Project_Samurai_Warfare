@@ -11,9 +11,9 @@ const { spawn } = require('child_process');
   await page.goto('http://localhost:5198/');
   await page.waitForTimeout(800);
   // 從頭開始 -> 選織田
-  await page.click('[data-menu="new_game"]'); await page.waitForTimeout(500);
-  const factionBtns = await page.$$('#dialogButtons button');
-  if (factionBtns.length) await factionBtns[0].click();
+  const inGame = await page.evaluate(() => !document.getElementById('gameScreen').hidden);
+  if (!inGame) { await page.click('[data-menu="new_game"]'); await page.waitForTimeout(500); }
+  if (!inGame) { const factionBtns = await page.$$('#dialogButtons button'); if (factionBtns.length) await factionBtns[0].click(); }
   await page.waitForTimeout(1000);
   const clicked = [];
   for (let round = 0; round < 3; round++) {

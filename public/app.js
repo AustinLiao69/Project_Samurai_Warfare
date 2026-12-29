@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-home','戰國三代記'],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
+  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-home',''],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
   buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
@@ -71,7 +71,7 @@ function enterGame(snapshot, map) {
   $('#overlay').hidden = true;
   $('#mainMenu').hidden = true;
   $('#gameScreen').hidden = false;
-  renderHud(snapshot); renderMap(map);
+  renderHud(snapshot); renderMap(map); { const slot=document.getElementById('mapSlot'), m=document.getElementById('mapArea'); if(slot&&m){slot.appendChild(m); m.hidden=false;} }
   loadAllPages();
 }
 async function loadAllPages() {
@@ -217,7 +217,7 @@ async function runCommand(id) {
     html = '<ul>' + r.retainers.map(x =>
       `<li>${x.name}（${x.rank}・${x.lineage}・兵力 ${x.forces}${x.superiorName ? '・直屬' + x.superiorName : ''}）${x.evaluation}</li>`).join('') + '</ul>';
     return showDialog(r.title || '武將情報', html,
-      [{ label: '家臣團組織', onClick: openRetainerPanel }, { label: '關閉' }]);
+      [{ label: '家臣團組織', onClick: () => { goToPage('page-retainer'); openRetainerPanel(); } }, { label: '關閉' }]);
   }
   else html = `<p>${(r.result && r.result.message) || r.message || ''}</p>`;
   showDialog(r.title || '情報', html);
@@ -394,6 +394,8 @@ function buildModuleMenu() {
     const b = document.createElement('button'); b.textContent = item.label;
     b.onclick = () => openPoliticsPage(item); box.appendChild(b);
   });
+  { const b = document.createElement('button'); b.textContent = '家臣團';
+    b.onclick = () => { goToPage('page-retainer'); openRetainerPanel(); }; box.appendChild(b); }
   HOME_BUTTONS.forEach(([name, label]) => {
     const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
