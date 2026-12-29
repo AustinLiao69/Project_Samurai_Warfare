@@ -91,3 +91,6 @@ MM       DD      Description        Progress
 5       1       [FB1-第六次] 武將評價去除ABC字母：retainers.html badge 改為只顯示詞彙（pair[1]），grade-X class 保留色彩，title 屬性保留等級說明      Done
 5       1       [FB2-第六次] 地圖顯示郡：index.html 每個城節點下方新增 .castle-district-bar（郡名/郡類型/代官），從 district_map 取得資料      Done
 5       1       [FB3-第六次] 升遷指令：retainers.html 家臣一覽新增 ▲ 升遷→ 按鈕（組頭→部將→家老→宿老），app.py 新增 POST /api/retainer/<id>/promote API      Done
+12       29       專案整理啟動：以 MVP 建 dev branch（bd0a72f2），main 不動，整理 branch 122901-feature-repo-cleanup-and-matt-pocock-skills       Done
+12       29       導入 Matt Pocock skills 27 個與 UI design skills 3 個（frontend-design/ui-ux-pro-max/impeccable 安全版）至 .agents/skills/，共 225 檔       Done
+12       29       README.md 與 replit.md 更新至現況，新增 PM009.Skills使用指南.md       Done
