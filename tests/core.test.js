@@ -7,6 +7,7 @@ const path = require('path');
 
 const { GameState, MapMode, POLITICS_MENU, COMMAND_BAR } = require('../core/gameState');
 const { SaveSystem, MAX_SLOTS } = require('../core/saveSystem');
+const { detectEnvironment, resolveBackend, assertEnvironmentMatch } = require('../core/db');
 const { buildScenario } = require('../core/scenario');
 
 function tmpSaveSystem() {
@@ -85,27 +86,28 @@ test('政務選單結構：9 項、子選單照規格、命令列 8 項', () => 
   assert.equal(COMMAND_BAR.length, 8);
 });
 
-test('存讀檔 roundtrip：10 槽＋自動存檔、真實檔案', () => {
+test('存讀檔 roundtrip：10 槽＋自動存檔、真實檔案（fallback 後端）', async () => {
   const { dir, saves } = tmpSaveSystem();
+  assert.equal(saves.backend, 'file'); // 明確指定 saveDir → 本機檔案 fallback
   const data = saves.initNewGame();
   data.currentMonth = 9;
-  const info = saves.saveGame(3, data, '測試存檔');
+  const info = await saves.saveGame(3, data, '測試存檔');
   assert.equal(info.empty, false);
   assert.equal(info.month, 9);
   assert.equal(info.faction, '織田家');
   assert.ok(fs.existsSync(path.join(dir, 'slot_3.json')));
-  const loaded = saves.loadGame(3);
+  const loaded = await saves.loadGame(3);
   assert.equal(loaded.currentMonth, 9);
   assert.equal(loaded.playerFactionId, 'oda');
-  saves.autoSave(data);
+  await saves.autoSave(data);
   assert.ok(fs.existsSync(path.join(dir, 'auto.json')));
-  const list = saves.listSlots();
+  const list = await saves.listSlots();
   assert.equal(list.slots.length, MAX_SLOTS);
   assert.equal(list.auto.empty, false);
-  assert.equal(saves.loadGame(7), null);
-  assert.equal(saves.deleteSlot(3), true);
-  assert.equal(saves.loadGame(3), null);
-  assert.throws(() => saves.saveGame(11, data), /槽位/);
+  assert.equal(await saves.loadGame(7), null);
+  assert.equal(await saves.deleteSlot(3), true);
+  assert.equal(await saves.loadGame(3), null);
+  await assert.rejects(() => saves.saveGame(11, data), /槽位/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -113,6 +115,7 @@ test('存讀檔 roundtrip：10 槽＋自動存檔、真實檔案', () => {
 let server, base;
 before(async () => {
   process.env.SAVE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sengoku-api-'));
+  delete process.env.DATABASE_URL; // API 測試走本機檔案 fallback，不碰真 DB
   delete require.cache[require.resolve('../index.js')];
   const { app } = require('../index.js');
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
@@ -162,4 +165,31 @@ test('API：情報面板與自創武將、稱號一覽', async () => {
   assert.equal(r.success, true);
   r = await fetch(base + '/api/titles').then(r => r.json());
   assert.deepEqual(r.titles, []);
+});
+
+// ---- DB 環境判定與護欄（純函式；真 Postgres 連線待 Replit dev 驗證，不以 mock 冒充） ----
+test('環境判定：NODE_ENV=production 或 REPLIT_DEPLOYMENT=1 為正式區，其餘 dev', () => {
+  assert.equal(detectEnvironment({}), 'dev');
+  assert.equal(detectEnvironment({ NODE_ENV: 'development' }), 'dev');
+  assert.equal(detectEnvironment({ NODE_ENV: 'production' }), 'production');
+  assert.equal(detectEnvironment({ REPLIT_DEPLOYMENT: '1' }), 'production');
+  assert.equal(detectEnvironment({ REPLIT_DEPLOYMENT: '0' }), 'dev');
+});
+
+test('後端選擇：有 DATABASE_URL 用 Postgres；dev 無 URL fallback 檔案；正式區無 URL 報錯', () => {
+  assert.deepEqual(resolveBackend({ DATABASE_URL: 'postgres://x' }),
+    { backend: 'postgres', environment: 'dev' });
+  assert.deepEqual(resolveBackend({ DATABASE_URL: 'postgres://x', NODE_ENV: 'production' }),
+    { backend: 'postgres', environment: 'production' });
+  assert.deepEqual(resolveBackend({}), { backend: 'file', environment: 'dev' });
+  assert.throws(() => resolveBackend({ NODE_ENV: 'production' }), /DATABASE_URL/);
+  assert.throws(() => new SaveSystem({ env: { REPLIT_DEPLOYMENT: '1' } }), /DATABASE_URL/);
+});
+
+test('環境護欄：DB 環境與程式環境不符時拒絕', () => {
+  assert.equal(assertEnvironmentMatch('dev', 'dev'), true);
+  assert.equal(assertEnvironmentMatch('production', 'production'), true);
+  assert.equal(assertEnvironmentMatch(null, 'dev'), true); // 首次連線，之後寫入
+  assert.throws(() => assertEnvironmentMatch('production', 'dev'), /環境不符/);
+  assert.throws(() => assertEnvironmentMatch('dev', 'production'), /環境不符/);
 });
