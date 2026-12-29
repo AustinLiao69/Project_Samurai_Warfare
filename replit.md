@@ -13,7 +13,7 @@
 - 0002 核心系統 web 版已實作：主選單四選項、常駐命令列 8 項、政務 9 項＋子選單、
   地圖三模式切換＋地方地圖、存讀檔 10 槽＋自動存檔、結束回合推進月份
 - 家臣團（0003）已實作：三層級組織、任命/解除回收、層級封閉、組織樹 UI；領國/評議/戰爭軍備/情報為介面 stub
-- 啟動：`npm install && npm start`（port `process.env.PORT || 5000`）；測試：`npm test`
+- 啟動：`npm install && npm start`（port `process.env.PORT || 5000`）；測試分層：`npm run test:ut`（單元）／`npm run test:sit`（API 整合）／`npm test`（全部）；branch 跑 UT、併 dev 跑全部
 - Godot 先擱置，`src/` 為預留
 
 ## Branch

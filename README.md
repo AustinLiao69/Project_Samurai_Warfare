@@ -47,7 +47,9 @@ SeniorPM.md                           # 每次任務 SOP（工作日誌、規格
 ```bash
 npm install
 npm start        # http://localhost:5000
-npm test         # node --test
+npm test         # 全部（UT+SIT）
+npm run test:ut  # 單元測試 tests/*.ut.test.js（純邏輯）
+npm run test:sit # 整合測試 tests/*.sit.test.js（真 API 流程）
 ```
 
 ## Branch 流程
