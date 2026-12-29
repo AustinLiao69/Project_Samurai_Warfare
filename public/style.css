@@ -18,6 +18,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
 body {
   font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   background: radial-gradient(120% 90% at 50% 0%, #2e2114 0%, var(--room) 70%);
