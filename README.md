@@ -35,7 +35,7 @@ core/                                 # 核心系統：狀態機、存讀檔、�
 modules/                              # 子系統介面 stub（家臣團/領國/評議/戰爭軍備/情報）
 public/                               # 前端（原生 HTML/CSS/JS）
 tests/                                # node --test 測試
-saves/                                # 存檔 JSON（10 槽＋自動存檔）
+saves/                                # 本機 fallback 存檔 JSON（正式存檔在 Postgres）
 src/                                  # Godot 預留（擱置中）
 replit.md                             # Replit 專案狀態與工作規則
 SeniorPM.md                           # 每次任務 SOP（工作日誌、規格、對話紀錄）
@@ -66,3 +66,17 @@ npm test         # node --test
 UI design skills（frontend-design、ui-ux-pro-max、impeccable 安全版），
 詳見 `00.Documentation/0040.Project documents/PM009.Skills使用指南.md`。
 `.claude/` 的遊戲開發框架 skills 與上述並存。
+
+## 資料庫（Postgres，dev 與正式區分開）
+
+存檔存 Postgres（比照 repeat，`pg` 套件），程式只讀環境變數 `DATABASE_URL`，
+連線字串由 Replit 環境提供、不寫死在程式碼：
+
+- **dev**：Replit development DB（開發時自動注入 `DATABASE_URL`）
+- **正式區**：publish 後 Replit production DB，與 dev 完全分開、互不影響
+- 環境判定：`NODE_ENV=production` 或 `REPLIT_DEPLOYMENT=1` 為正式區，其餘 dev
+- 護欄：DB 的 `meta.environment` 記錄首次連線環境，之後環境不符（dev 程式連到
+  正式 DB 或反之）拒絕寫入並報錯，防止混用
+- 啟動時自動 migration 建表（`save_slots`、`meta`），idempotent 可重跑
+- 無 `DATABASE_URL` 時：dev fallback 本機 JSON 檔 `saves/`（本機測試用）；
+  正式區直接報錯不 fallback，避免正式資料寫錯地方

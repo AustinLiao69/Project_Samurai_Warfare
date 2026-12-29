@@ -15,7 +15,8 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const saveSystem = new SaveSystem(process.env.SAVE_DIR);
+// 存檔後端：有 DATABASE_URL 用 Postgres（dev/正式 DB 分開）；SAVE_DIR 明確指定時用本機檔案（測試）。
+const saveSystem = new SaveSystem(process.env.SAVE_DIR ? { saveDir: process.env.SAVE_DIR } : {});
 const game = new GameState();
 
 function requireGame(res) {
@@ -43,15 +44,17 @@ app.get('/api/game/state', (req, res) => {
 app.post('/api/game/main-menu', (req, res) => res.json({ success: true, ...game.backToMainMenu() }));
 
 // 結束回合：推進月份＋自動存檔（FR-CORE-011）
-app.post('/api/game/end-turn', (req, res) => {
+app.post('/api/game/end-turn', async (req, res) => {
   if (!requireGame(res)) return;
-  const result = game.endTurn({
-    collectAll: () => territory.collectAll(game.data),
-    councilCheck: () => council.checkAutoTrigger(game.data),
-    intelligence: () => intelligence.processMissions(game.data),
-  });
-  const auto = saveSystem.autoSave(game.data);
-  res.json({ success: true, steps: result.steps, snapshot: result.snapshot, map: game.mapView(), autoSave: auto });
+  try {
+    const result = game.endTurn({
+      collectAll: () => territory.collectAll(game.data),
+      councilCheck: () => council.checkAutoTrigger(game.data),
+      intelligence: () => intelligence.processMissions(game.data),
+    });
+    const auto = await saveSystem.autoSave(game.data);
+    res.json({ success: true, steps: result.steps, snapshot: result.snapshot, map: game.mapView(), autoSave: auto });
+  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
 
 // 地圖切換（FR-CORE-007）與地方地圖（FR-CORE-008）
@@ -108,31 +111,39 @@ app.get('/api/info/:kind', (req, res) => {
 });
 
 // 存讀檔（FR-CORE-010/011）：槽位 1..10，0 為自動存檔（唯讀載入）
-app.get('/api/saves', (req, res) => res.json(saveSystem.listSlots()));
-app.post('/api/saves/:slot', (req, res) => {
+app.get('/api/saves', async (req, res) => {
+  try { res.json(await saveSystem.listSlots()); }
+  catch (err) { res.status(500).json({ success: false, message: err.message }); }
+});
+app.post('/api/saves/:slot', async (req, res) => {
   if (!requireGame(res)) return;
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SLOTS) {
     return res.status(400).json({ success: false, message: `存檔槽位須為 1 至 ${MAX_SLOTS}` });
   }
-  const info = saveSystem.saveGame(slot, game.data, req.body && req.body.name);
-  res.json({ success: true, slot: info });
+  try {
+    const info = await saveSystem.saveGame(slot, game.data, req.body && req.body.name);
+    res.json({ success: true, slot: info });
+  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
-app.post('/api/saves/:slot/load', (req, res) => {
+app.post('/api/saves/:slot/load', async (req, res) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 0 || slot > MAX_SLOTS) {
     return res.status(400).json({ success: false, message: `存檔槽位須為 0 至 ${MAX_SLOTS}` });
   }
-  const data = saveSystem.loadGame(slot);
-  if (!data) return res.status(404).json({ success: false, message: '該槽位沒有存檔' });
-  res.json({ success: true, snapshot: game.startGame(data), map: game.mapView() });
+  try {
+    const data = await saveSystem.loadGame(slot);
+    if (!data) return res.status(404).json({ success: false, message: '該槽位沒有存檔' });
+    res.json({ success: true, snapshot: game.startGame(data), map: game.mapView() });
+  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
-app.delete('/api/saves/:slot', (req, res) => {
+app.delete('/api/saves/:slot', async (req, res) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SLOTS) {
     return res.status(400).json({ success: false, message: `存檔槽位須為 1 至 ${MAX_SLOTS}` });
   }
-  res.json({ success: saveSystem.deleteSlot(slot) });
+  try { res.json({ success: await saveSystem.deleteSlot(slot) }); }
+  catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
 
 // 自創武將（FR-CORE-001；屬性初始值範圍待 0011，OI-CORE-02）與稱號一覽
@@ -151,6 +162,12 @@ app.get('/api/titles', (req, res) => {
 
 if (require.main === module) {
   const port = process.env.PORT || 5000;
-  app.listen(port, '0.0.0.0', () => console.log(`戰國三代記 web app listening on ${port}`));
+  // 啟動先跑 DB migration＋環境護欄；失敗直接退出，不靜默 fallback（避免寫錯 DB）。
+  saveSystem.init()
+    .then(info => {
+      console.log(`存檔後端：${info.backend}（環境：${info.environment}）`);
+      app.listen(port, '0.0.0.0', () => console.log(`戰國三代記 web app listening on ${port}`));
+    })
+    .catch(err => { console.error('存檔系統啟動失敗：', err.message); process.exit(1); });
 }
 module.exports = { app, game, saveSystem };

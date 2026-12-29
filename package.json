@@ -3,12 +3,15 @@
   "version": "0.1.0",
   "description": "戰國三代記 — 戰國單人策略模擬（web app，Node.js + Express）",
   "main": "index.js",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node index.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
   }
 }
