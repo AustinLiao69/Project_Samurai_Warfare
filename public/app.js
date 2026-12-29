@@ -82,7 +82,6 @@ function renderHud(s) {
     `<span>第 ${s.turn} 回合</span><span>${s.phaseLabel}</span>` +
     `<span>${s.playerFaction.name}</span><span>金 ${s.playerFaction.gold}</span>` +
     `<span>軍糧 ${s.playerFaction.militarySupply}</span><span>地圖：${s.mapModeLabel}</span>`;
-  $('#log').textContent = (s.log || []).join('\n');
 }
 function renderMap(map) {
   if (!map) return;

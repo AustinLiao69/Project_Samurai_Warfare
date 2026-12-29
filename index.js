@@ -44,10 +44,14 @@ app.get('/api/factions', (req, res) => {
   res.json({ factions: d.factions.map(f => ({ id: f.id, name: f.name, crest: f.crest, gold: f.gold, militarySupply: f.militarySupply,
     provinces: d.provinces.filter(p => p.factionId === f.id).map(p => p.name) })) });
 });
-app.post('/api/game/new', (req, res) => {
+app.post('/api/game/new', async (req, res) => {
   const data = saveSystem.initNewGame(req.body && req.body.factionId);
-  res.json({ success: true, snapshot: game.startGame(data), map: game.mapView() });
+  const snapshot = game.startGame(data);
+  try { await saveSystem.autoSave(game.data); } catch (e) { /* 自動存檔失敗不擋開局 */ }
+  res.json({ success: true, snapshot, map: game.mapView() });
 });
+// server 重啟後自動還原自動存檔，避免已開局卻顯示尚未開始
+(async () => { try { const d = await saveSystem.loadGame(0); if (d && !game.inGame) game.startGame(d); } catch (e) {} })();
 app.get('/api/game/state', (req, res) => {
   res.json({ snapshot: game.snapshot(), map: game.inGame ? game.mapView() : null,
     local: game.localProvinceId ? game.provinceDetail(game.localProvinceId) : null });
