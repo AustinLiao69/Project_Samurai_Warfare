@@ -1,8 +1,154 @@
 'use strict';
-// 戰爭軍備模組介面 stub（對應 0006 戰爭軍備模組，尚未實作）：政務「召集農民兵」、出兵指令。
-const { notImplemented } = require('../core/gameState');
+// 戰爭軍備模組（0006 v1.2 / SRS_0006 FR-MIL-001~021）：城兵/農兵、家臣團出兵、
+// 軍糧士氣、野戰/圍城/攻城（多丸城門）、軍費分擔。戰棋地圖與地形未實作（明標）。
+const retainer = require('./retainer');
+const territory = require('./territory');
+const intrigue = require('./intrigue');
+const evaluation = require('./evaluation');
 const LABEL = '戰爭軍備（0006）';
-module.exports = {
-  label: LABEL, implemented: false,
-  recruitPeasants(gameData, districtId) { return notImplemented(LABEL, 'recruit_peasants'); },
-};
+const MARU = ['城門區（外郭）', '三之丸', '二之丸', '一之丸', '本丸'];
+const fail = m => ({ success: false, implemented: true, message: m });
+function ensure(g) { g.military = g.military || { units: [], battles: [], seq: 0 }; return g.military; }
+function player(g) { return g.factions.find(f => f.id === g.playerFactionId); }
+function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
+  const found = territory.findDistrict(g, districtId);
+  if (!found || found.province.factionId !== g.playerFactionId) return fail('請選擇自家郡召集農民兵');
+  const d = territory.ensureDistrict(found.district);
+  if (d.recruiting) return fail(`${d.name}農兵集結中`);
+  const amount = 200 * d.facilityLevels.military + d.garrison; // 人口估算骨架：軍設施等級代替
+  d.recruiting = true; d.agriculturePenalty = true; // 下一期農業收成下滑
+  const m = ensure(g);
+  const unit = { id: `unit_${++m.seq}`, kind: '農兵', troops: amount, districtId,
+    status: '集結中', readyTurn: g.currentTurn + 1, morale: 60, commanderId: null };
+  m.units.push(unit);
+  return { success: true, implemented: true, unit,
+    message: `${d.name}召集農民兵 ${amount} 人，集結需 1 個月（前3月自負軍糧），農業收成將下滑` };
+}
+function castleForcesCap(g) { let cap = 0;
+  for (const p of g.provinces.filter(p => p.factionId === g.playerFactionId))
+    for (const c of p.castles) cap += c.level * 500; return cap; } // FR-MIL-002
+function deploy(g, { commanderId, costShareHouse }) { // FR-MIL-005/007/019/020/021
+  const cmd = g.retainers.find(r => r.id === commanderId);
+  if (!cmd || cmd.factionId !== g.playerFactionId) return fail('請指定自家主將（家臣團首領）');
+  if (!['大名', '宿老', '家老', '部將', '侍大將'].includes(cmd.rank)) return fail('主將須為家臣團首領');
+  const troops = retainer.groupTotalForces(g, commanderId);
+  const total = retainer.calculateAllForces(g);
+  const share = costShareHouse == null ? 1 : Math.max(0, Math.min(1, Number(costShareHouse)));
+  const m = ensure(g);
+  const unit = { id: `unit_${++m.seq}`, kind: '家臣團', troops, commanderId,
+    status: '出兵中', morale: 80, costShareHouse: share, deployedTurn: g.currentTurn };
+  m.units.push(unit);
+  if (share < 1) intrigue.applyLoyaltyDelta(g, commanderId,
+    -Math.round((1 - share) * 10), '軍費由家臣團分擔');
+  const councilTrigger = troops > total * 0.3;
+  return { success: true, implemented: true, unit, councilTrigger,
+    message: `${cmd.name}率家臣團 ${troops} 人出兵（本家軍費分擔 ${Math.round(share * 100)}%）` +
+      (councilTrigger ? '；兵力超過本家總兵力30%，應觸發軍事評議（0007）' : '') };
+}
+function power(troops, evalMilitary, morale) {
+  return troops * (0.5 + (evalMilitary || 50) / 100) * ((morale == null ? 80 : morale) / 100); }
+function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
+  const m = ensure(g); const unit = m.units.find(u => u.id === unitId);
+  if (!unit) return fail('找不到出兵單位，請先出兵/召集');
+  if (unit.status === '集結中') return fail('農兵集結中，尚不能投入戰鬥（FR-MIL-006）');
+  const cmd = g.retainers.find(r => r.id === unit.commanderId) ||
+    g.retainers.find(r => r.id === player(g).daimyoId);
+  let defenderTroops, defenderEval = 60, targetName, province = null, castle = null, district = null;
+  for (const p of g.provinces) for (const c of p.castles) {
+    if (targetType === 'castle' && c.id === targetId) { castle = c; province = p; }
+    for (const d of c.districts) if (targetType === 'district' && d.id === targetId) {
+      district = d; castle = c; province = p; } }
+  if (!province) return fail('找不到攻擊目標');
+  if (province.factionId === g.playerFactionId) return fail('不可攻擊自家領地');
+  const enemy = g.retainers.find(r => r.id === province.holderId);
+  if (enemy && enemy.eval) defenderEval = enemy.eval.military;
+  if (targetType === 'district') { targetName = district.name; defenderTroops = district.garrison; }
+  else { targetName = castle.name;
+    defenderTroops = castle.level * 500 + castle.districts.reduce((s, d) => s + d.garrison, 0); }
+  const atk = power(unit.troops, cmd.eval && cmd.eval.military, unit.morale);
+  const def = power(defenderTroops, defenderEval, 80) * (targetType === 'castle' ? 1.5 : 1);
+  let result, captured = false; const layers = [];
+  if (targetType === 'castle' && mode === 'siege') { // 圍城：自動消耗守方軍糧
+    const drain = Math.round(200 * (0.5 + (cmd.eval.politics || 50) / 100));
+    castle.siegeSupply = (castle.siegeSupply == null ? defenderTroops : castle.siegeSupply) - drain;
+    unit.morale = Math.max(0, unit.morale - 5);
+    captured = castle.siegeSupply <= 0;
+    result = captured ? `${targetName}軍糧耗盡，開城投降` :
+      `包圍${targetName}，守方軍糧剩 ${castle.siegeSupply}（每回合消耗 ${drain}）`;
+  } else {
+    if (targetType === 'castle') { // 攻城多丸推進
+      let remaining = atk;
+      for (const maru of MARU) { const gate = def / MARU.length;
+        layers.push(`${maru}：${remaining > gate ? '突破城門' : '受阻於城門'}`);
+        remaining -= gate; if (remaining <= 0) break; }
+      captured = remaining > 0;
+    } else captured = atk > def;
+    const lossRate = Math.min(0.6, def / (atk + def) * 0.5);
+    const losses = Math.round(unit.troops * lossRate);
+    unit.troops -= losses; unit.morale = Math.max(0, unit.morale - Math.round(lossRate * 40));
+    result = `${targetType === 'castle' ? '攻城' : '野戰'}${targetName}：${captured ? '勝利，佔領' : '敗退'}，我軍損失 ${losses} 人，士氣 ${unit.morale}`;
+    evaluation.recordAction(g, cmd.id, 'military', captured);
+  }
+  const record = { turn: g.currentTurn, unitId, targetType, targetId, mode: mode || 'field',
+    captured, result, layers };
+  m.battles.push(record);
+  if (captured) { // 佔領 → 待戰後處置（0009），先記錄不直接改領地歸屬細則
+    g.pendingPostWar = g.pendingPostWar || [];
+    g.pendingPostWar.push({ id: `pw_${g.pendingPostWar.length + 1}`, provinceId: province.id,
+      castleId: castle.id, districtId: district ? district.id : null,
+      fromFactionId: province.factionId, attackerCommanderId: cmd.id,
+      attackerTroops: unit.troops, totalAttackerTroops: unit.troops, turn: g.currentTurn });
+    province.factionId = g.playerFactionId; province.holderId = player(g).daimyoId;
+    result += '；已佔領，待戰後處置（0009）';
+  }
+  return { success: true, implemented: true, captured, layers, message: result };
+}
+function upkeep(g) { // FR-MIL-008/009/011：軍糧消耗、士氣恢復、農兵集結完成
+  const m = ensure(g); const f = player(g); const notes = [];
+  for (const u of m.units) {
+    if (u.status === '集結中' && g.currentTurn >= u.readyTurn) {
+      u.status = '待命'; notes.push(`農兵 ${u.troops} 人集結完成`); }
+    if (u.status === '出兵中') {
+      const cmd = g.retainers.find(r => r.id === u.commanderId);
+      const politics = cmd && cmd.eval ? cmd.eval.politics : 50;
+      const cost = Math.round(u.troops / 10 * (1.2 - politics / 200) * (u.costShareHouse == null ? 1 : u.costShareHouse));
+      f.militarySupply -= cost;
+      const charisma = cmd && cmd.eval ? cmd.eval.charisma : 50;
+      u.morale = Math.min(100, u.morale + Math.round(charisma / 20));
+      if (f.militarySupply < 0) { f.militarySupply = 0; u.status = '撤退'; u.morale = Math.max(0, u.morale - 30);
+        notes.push(`${cmd ? cmd.name : ''}軍糧耗盡，自動撤退，士氣崩潰`); }
+    }
+  }
+  return { success: true, implemented: true,
+    message: notes.length ? notes.join('；') : '軍事結算完成（軍糧/士氣）' };
+}
+module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deploy, battle, upkeep,
+  castleForcesCap, ensure,
+  panel(g) { const m = ensure(g);
+    const leaders = g.retainers.filter(r => r.factionId === g.playerFactionId &&
+      ['大名', '宿老', '家老', '部將', '侍大將'].includes(r.rank));
+    const targets = [];
+    for (const p of g.provinces.filter(p => p.factionId !== g.playerFactionId))
+      for (const c of p.castles) { targets.push({ value: `castle:${c.id}`, label: `城：${p.name}・${c.name}` });
+        for (const d of c.districts) targets.push({ value: `district:${d.id}`, label: `郡：${p.name}・${d.name}` }); }
+    return { title: '戰爭軍備', lines: [
+      `城兵上限合計 ${castleForcesCap(g)}（城等級×500）；軍糧 ${player(g).militarySupply}`,
+      ...(m.units.length ? m.units.map(u => `${u.id} ${u.kind} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
+      ...m.battles.slice(-5).map(b => `第${b.turn}回合 ${b.result}`)],
+      actions: [
+        { id: 'recruit', label: '召集農民兵', fields: [{ name: 'districtId', label: '郡',
+          options: territory.ownDistricts(g).map(({ d }) => ({ value: d.id, label: d.name })) }] },
+        { id: 'deploy', label: '家臣團出兵', fields: [
+          { name: 'commanderId', label: '主將', options: leaders.map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) },
+          { name: 'costShareHouse', label: '本家軍費分擔比例（0–1）', type: 'number', value: 1 }] },
+        { id: 'battle', label: '攻擊（野戰/圍城/攻城）', fields: [
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.id} ${u.kind}${u.troops}人` })) },
+          { name: 'target', label: '目標', options: targets },
+          { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
+      note: '戰棋地圖、地形、特殊攻城兵未實作；佔領後待戰後處置（0009）。' }; },
+  action(g, id, body) {
+    if (id === 'recruit') return recruitPeasants(g, body.districtId);
+    if (id === 'deploy') return deploy(g, body);
+    if (id === 'battle') { const [targetType, targetId] = String(body.target || '').split(':');
+      return battle(g, { unitId: body.unitId, targetType, targetId, mode: body.mode }); }
+    return fail('未知操作'); } };

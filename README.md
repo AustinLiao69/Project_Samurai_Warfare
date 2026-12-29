@@ -32,7 +32,7 @@
 design/  docs/  production/           # 框架配套文件
 index.js                              # Express 入口（port 5000）
 core/                                 # 核心系統：狀態機、存讀檔、初始劇本
-modules/                              # 子系統介面 stub（家臣團/領國/評議/戰爭軍備/情報）
+modules/                              # 子系統（家臣團 0003 已實作；領國/評議/戰爭軍備/情報 stub）
 public/                               # 前端（原生 HTML/CSS/JS）
 tests/                                # node --test 測試
 saves/                                # 本機 fallback 存檔 JSON（正式存檔在 Postgres）
@@ -80,3 +80,11 @@ UI design skills（frontend-design、ui-ux-pro-max、impeccable 安全版），
 - 啟動時自動 migration 建表（`save_slots`、`meta`），idempotent 可重跑
 - 無 `DATABASE_URL` 時：dev fallback 本機 JSON 檔 `saves/`（本機測試用）；
   正式區直接報錯不 fallback，避免正式資料寫錯地方
+- 0004 封建權謀：已實作（累積 branch）
+- 0005 領國：已實作（累積 branch）
+- 0006 戰爭軍備：已實作（累積 branch）
+- 0007 評議：已實作（累積 branch）
+- 0008 情報：已實作（累積 branch）
+- 0009 戰後處置：已實作（累積 branch）
+- 0010 派系思想：已實作（累積 branch）
+- 0011 武將評價：已實作（累積 branch）

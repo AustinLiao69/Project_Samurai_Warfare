@@ -131,3 +131,31 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* 家臣團組織樹（0003）：編制表式縮排＋階級籤，手機單欄 */
+.ret-msg { background: rgba(169,50,38,.14); border: 1px solid rgba(169,50,38,.55);
+  border-radius: 4px; padding: .5rem .8rem; }
+.ret-tree { margin-bottom: 1rem; }
+.ret-node { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
+  padding: .35rem .6rem; margin-bottom: .35rem; min-height: 44px;
+  background: rgba(255,250,232,.72); border: 1px solid rgba(101,74,32,.55);
+  border-left: 5px solid var(--kincha); border-radius: 4px; }
+.ret-rank { background: var(--sumi); color: var(--parchment-text); border-radius: 3px;
+  padding: .15em .55em; letter-spacing: .15em; font-size: .9rem; white-space: nowrap; }
+.rank-大名 { background: var(--shu); }
+.rank-宿老, .rank-家老 { background: #6e2c00; }
+.ret-meta { color: #5d4a26; font-size: .92rem; }
+.ret-dismiss { margin-left: auto; min-height: 44px; }
+.ret-form { display: flex; flex-direction: column; gap: .7rem; max-width: 34rem;
+  background: rgba(255,250,232,.72); border: 1px solid rgba(101,74,32,.55);
+  border-radius: 4px; padding: 1rem; }
+.ret-form h3 { margin: 0; letter-spacing: .3em; }
+.ret-form label { display: flex; flex-direction: column; gap: .3rem; }
+.ret-form select { font: inherit; min-height: 44px; padding: .4em .6em; width: 100%; }
+.ret-form button { align-self: flex-start; }
+@media (max-width: 720px) {
+  .ret-dismiss { margin-left: 0; }
+}
+
+.mod-lines{line-height:1.7;padding-left:1.2rem}.mod-form{margin-top:1rem}
+#moduleMenu button{min-height:44px;width:100%;margin:.2rem 0}

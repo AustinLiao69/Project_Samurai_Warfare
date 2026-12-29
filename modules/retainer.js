@@ -1,18 +1,191 @@
 'use strict';
-// 家臣團模組介面 stub（對應 0003 家臣團模組，尚未實作）
-// 介面簽名照 SRS_0002 §2.2/§3.3：政務「任命官職」「家臣管理」、命令列「武將情報」。
+// 家臣團模組（0003 家臣團模組 v1.0 / SRS_0003 FR-RET-001~010）
+// 三層級：本家（大名）→ 一級（宿老/家老）→ 二級（部將/侍大將）→ 組頭。
+// 層級封閉（FR-RET-003/008）：任命/解除只能由直屬上司執行，大名不得直接干涉二級家臣團。
+// 忠誠度（0004）、武將評價（0011）、派系行為（0010）不在本模組，維持 stub 明標。
 const { notImplemented } = require('../core/gameState');
+const intrigue = require('./intrigue');
+const evaluation = require('./evaluation');
 const LABEL = '家臣團（0003）';
+
+const RANK = Object.freeze({
+  DAIMYO: '大名', SHUKURO: '宿老', KARO: '家老', ZOKUSHIN: '屬臣',
+  JIKISHIN: '直臣', BUSHO: '部將', SAMURAI_TAISH: '侍大將', KUMIGASHIRA: '組頭', RONIN: '浪人',
+});
+// FR-RET-001 兵力上限（硬性限制）
+const FORCE_CAP = { '大名': 5000, '宿老': 4000, '家老': 2000, '屬臣': 600, '直臣': 1000,
+  '部將': 1000, '侍大將': 600, '組頭': 200, '浪人': 0 };
+// 每位上司可任命的下屬階級與名額（null＝不限；_groups＝下級家臣團上限）
+const APPOINT_RULES = {
+  '大名': { '宿老': null, '家老': null, '直臣': null },
+  '宿老': { '屬臣': 4, '部將': null, '侍大將': null, _groups: 4 },
+  '家老': { '屬臣': 3, '部將': null, '侍大將': null, _groups: 4 },
+  '部將': { '組頭': 4 },
+  '侍大將': { '組頭': 3 },
+  '屬臣': {}, '直臣': {}, '組頭': {}, '浪人': {},
+};
+const LINEAGES = ['一門', '譜代', '外樣']; // FR-RET-006
+
+const fail = (message) => ({ success: false, implemented: true, message });
+const ok = (message, extra) => ({ success: true, implemented: true, message, ...(extra || {}) });
+
+function getRetainer(gameData, id) { return gameData.retainers.find(r => r.id === id) || null; }
+function factionRetainers(gameData, factionId) {
+  return gameData.retainers.filter(r => r.factionId === (factionId || gameData.playerFactionId));
+}
+function daimyoOf(gameData, factionId) {
+  const f = gameData.factions.find(x => x.id === (factionId || gameData.playerFactionId));
+  return f ? getRetainer(gameData, f.daimyoId) : null;
+}
+function subordinates(gameData, id) { return gameData.retainers.filter(r => r.superiorId === id); }
+function descendants(gameData, id) {
+  const out = [];
+  for (const s of subordinates(gameData, id)) { out.push(s, ...descendants(gameData, s.id)); }
+  return out;
+}
+function forcesOf(r) {
+  const cap = FORCE_CAP[r.rank] ?? 0;
+  return Math.min(r.currentForces == null ? cap : r.currentForces, cap);
+}
+function groupTotalForces(gameData, leaderId) {
+  const leader = getRetainer(gameData, leaderId);
+  if (!leader) return 0;
+  return forcesOf(leader) + descendants(gameData, leaderId).reduce((s, r) => s + forcesOf(r), 0);
+}
+function calculateAllForces(gameData, factionId) {
+  return factionRetainers(gameData, factionId).reduce((s, r) => s + forcesOf(r), 0);
+}
+// 規格第五節：滿編一級家臣團最大兵力推算
+function maxGroupForces(leaderRank, subLeaderRank) {
+  const rules = APPOINT_RULES[leaderRank];
+  if (!rules || !rules._groups) return null;
+  const subRules = APPOINT_RULES[subLeaderRank];
+  if (!subRules || subRules['組頭'] == null) return null;
+  return FORCE_CAP[leaderRank]
+    + rules['屬臣'] * FORCE_CAP['屬臣']
+    + rules._groups * (FORCE_CAP[subLeaderRank] + subRules['組頭'] * FORCE_CAP['組頭']);
+}
+function isInSameChain(gameData, aId, bId) {
+  let cur = getRetainer(gameData, bId);
+  while (cur) { if (cur.id === aId) return true; cur = cur.superiorId ? getRetainer(gameData, cur.superiorId) : null; }
+  return false;
+}
+function canAppoint(gameData, superiorId, newRank) {
+  const sup = getRetainer(gameData, superiorId);
+  if (!sup) return { ok: false, message: '找不到上司' };
+  const rules = APPOINT_RULES[sup.rank] || {};
+  if (!(newRank in rules)) return { ok: false, message: `${sup.name}（${sup.rank}）無權任命「${newRank}」` };
+  const subs = subordinates(gameData, superiorId);
+  if (newRank === '部將' || newRank === '侍大將') {
+    const groups = subs.filter(r => r.rank === '部將' || r.rank === '侍大將').length;
+    if (groups >= rules._groups) return { ok: false, message: `${sup.name}的下級家臣團已滿（最多 ${rules._groups} 個）` };
+  } else if (rules[newRank] != null) {
+    const n = subs.filter(r => r.rank === newRank).length;
+    if (n >= rules[newRank]) return { ok: false, message: `${sup.name}的「${newRank}」名額已滿（最多 ${rules[newRank]} 名）` };
+  }
+  return { ok: true };
+}
+
+// 任命（FR-RET-002~004）：actorId 必須是直屬上司本人（層級封閉）
+function appoint(gameData, { actorId, retainerId, newRank, superiorId }) {
+  const daimyo = daimyoOf(gameData);
+  const supId = superiorId || (daimyo && daimyo.id);
+  const actor = actorId || supId;
+  const target = getRetainer(gameData, retainerId);
+  const sup = getRetainer(gameData, supId);
+  if (!target) return fail('找不到該家臣');
+  if (!sup) return fail('找不到上司');
+  if (target.rank === '大名') return fail('大名不可被任命');
+  if (target.factionId !== sup.factionId) return fail('不可任命他勢力家臣');
+  if (actor !== supId) return fail('層級封閉：僅能由直屬上司任命，不得越階指揮（FR-RET-003）');
+  const check = canAppoint(gameData, supId, newRank);
+  if (!check.ok) return fail(check.message);
+  const isDirect = target.superiorId === (daimyo && daimyo.id) && target.rank === '直臣';
+  const isRonin = target.rank === '浪人' && !target.superiorId;
+  if (!isDirect && !isRonin) {
+    return fail(`${target.name}目前為${target.rank}，須先解除現職回收為直臣後再任命`);
+  }
+  target.rank = newRank;
+  target.superiorId = supId;
+  target.currentForces = FORCE_CAP[newRank];
+  return ok(`已任命${target.name}為${newRank}（直屬${sup.name}，兵力 ${FORCE_CAP[newRank]}）`,
+    { retainer: publicRetainer(gameData, target) });
+}
+
+// 解除/回收（FR-RET-005）：actor 須為直屬上司；解除一級團時全團回收為直臣或解散為浪人
+function dismiss(gameData, { actorId, retainerId, mode }) {
+  const daimyo = daimyoOf(gameData);
+  const target = getRetainer(gameData, retainerId);
+  if (!target) return fail('找不到該家臣');
+  if (target.rank === '大名') return fail('大名不可解除');
+  const actor = actorId || target.superiorId;
+  if (actor !== target.superiorId) {
+    return fail('層級封閉：僅能由直屬上司解除任命，不得越階干涉（FR-RET-003）');
+  }
+  const affected = [target, ...descendants(gameData, target.id)];
+  const toRonin = mode === 'ronin';
+  for (const r of affected) {
+    if (toRonin || (r === target && r.superiorId === (daimyo && daimyo.id) && r.rank === '直臣')) {
+      r.rank = '浪人'; r.superiorId = null; r.currentForces = 0;
+    } else {
+      r.rank = '直臣'; r.superiorId = daimyo.id; r.currentForces = FORCE_CAP['直臣'];
+    }
+  }
+  const names = affected.map(r => r.name).join('、');
+  return ok(toRonin ? `已解散，${names} 成為浪人` : `已解除任命，${names} 回收為直臣`,
+    { affected: affected.map(r => r.id) });
+}
+
+function setForces(gameData, retainerId, forces) {
+  const r = getRetainer(gameData, retainerId);
+  if (!r) return fail('找不到該家臣');
+  if (!Number.isInteger(forces) || forces < 0) return fail('兵力須為非負整數');
+  if (forces > FORCE_CAP[r.rank]) return fail(`${r.rank}兵力上限 ${FORCE_CAP[r.rank]}，不可設定 ${forces}`);
+  r.currentForces = forces;
+  return ok(`${r.name}兵力設定為 ${forces}`);
+}
+
+function publicRetainer(gameData, r) {
+  const sup = r.superiorId ? getRetainer(gameData, r.superiorId) : null;
+  return { id: r.id, name: r.name, rank: r.rank, lineage: r.lineage,
+    forces: forcesOf(r), forceCap: FORCE_CAP[r.rank],
+    superiorId: r.superiorId, superiorName: sup ? sup.name : null,
+    subordinateCount: subordinates(gameData, r.id).length,
+    groupForces: groupTotalForces(gameData, r.id),
+    evaluation: evaluation.evaluationOf(r),
+    loyalty: intrigue.displayLoyalty(r).level };
+}
+function getAll(gameData) { return factionRetainers(gameData).map(r => publicRetainer(gameData, r)); }
+function tree(gameData) {
+  const daimyo = daimyoOf(gameData);
+  const node = (r) => ({ ...publicRetainer(gameData, r),
+    children: subordinates(gameData, r.id)
+      .sort((a, b) => (FORCE_CAP[b.rank] - FORCE_CAP[a.rank]) || a.name.localeCompare(b.name, 'zh-Hant'))
+      .map(node) });
+  const ronin = factionRetainers(gameData).filter(r => r.rank === '浪人').map(r => publicRetainer(gameData, r));
+  return { root: daimyo ? node(daimyo) : null, ronin,
+    totalForces: calculateAllForces(gameData), appointRules: APPOINT_RULES, forceCap: FORCE_CAP };
+}
+
 module.exports = {
-  label: LABEL, implemented: false,
-  assignRole(gameData, retainerId, role) { return notImplemented(LABEL, 'assign_role'); },
-  manageRetainers(gameData, action, params) { return notImplemented(LABEL, 'manage_retainers'); },
-  rewardRetainer(gameData, retainerId, rewardType) { return notImplemented(LABEL, 'reward_retainer'); },
-  // 武將情報唯讀清單：回傳骨架資料中的家臣（不含內部評價數值，文字評語待 0011）
-  getAll(gameData) {
-    return gameData.retainers
-      .filter(r => r.factionId === gameData.playerFactionId)
-      .map(r => ({ id: r.id, name: r.name, rank: r.rank, lineage: r.lineage,
-        evaluation: '（文字評語待 0011 武將評價模組）' }));
+  label: LABEL, implemented: true, RANK, FORCE_CAP, APPOINT_RULES, LINEAGES,
+  getRetainer, getAll, tree, appoint, dismiss, setForces,
+  canAppoint: (g, s, r) => canAppoint(g, s, r).ok,
+  groupTotalForces, calculateAllForces, maxGroupForces, isInSameChain,
+  assignRole(gameData, retainerId, role, opts) {
+    if (!retainerId || !role) return ok('任命官職：請選擇家臣與職位', { tree: tree(gameData) });
+    return appoint(gameData, { retainerId, newRank: role, ...(opts || {}) });
   },
+  manageRetainers(gameData, action, params) {
+    params = params || {};
+    if (action === '任免家臣' || !action) {
+      if (params.action === 'appoint') return appoint(gameData, params);
+      if (params.action === 'dismiss') return dismiss(gameData, params);
+      return ok('家臣管理・任免家臣', { tree: tree(gameData) });
+    }
+    if (action === '評定忠誠') return { success: true, implemented: true, message: '忠誠評定（僅顯示已知分級）', assessments: intrigue.assess(gameData) };
+    if (String(action).startsWith('獎賞家臣')) return this.rewardRetainer(gameData, params.retainerId, action);
+    return fail(`家臣管理沒有「${action}」`);
+  },
+  rewardRetainer(gameData, retainerId, action) { const t = String(action||'').replace('獎賞家臣：',''); return intrigue.reward(gameData, retainerId, t); },
 };
