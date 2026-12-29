@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戰國三代記</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 主選單（FR-CORE-001） -->
+<section id="mainMenu">
+  <div class="title-wrap"><h1>戰國三代記</h1><span class="seal">永祿三年</span></div>
+  <p class="subtitle">永祿三年・桶狹間前夕</p>
+  <nav class="menu">
+    <button data-menu="new_game">從頭開始</button>
+    <button data-menu="load_game">讀取存檔</button>
+    <button data-menu="custom_retainer">自創武將</button>
+    <button data-menu="titles">稱號一覽</button>
+  </nav>
+  <div id="menuPanel"></div>
+</section>
+
+<!-- 遊戲畫面 -->
+<section id="gameScreen" hidden>
+  <header id="hud"></header>
+  <div id="layout">
+    <aside id="politicsPanel">
+      <h2>政務</h2>
+      <div id="politicsMenu"></div>
+      <button id="endTurn">結束回合</button>
+      <div id="log"></div>
+    </aside>
+    <main id="mapArea">
+      <div id="mapTitle"></div>
+      <div id="map"></div>
+      <div id="localMap" hidden></div>
+    </main>
+  </div>
+  <!-- 常駐命令列 8 項（FR-CORE-003） -->
+  <footer id="commandBar"></footer>
+</section>
+
+<!-- 面板 / 確認對話框 -->
+<div id="overlay" hidden>
+  <div id="dialog">
+    <h3 id="dialogTitle"></h3>
+    <div id="dialogBody"></div>
+    <div id="dialogButtons"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

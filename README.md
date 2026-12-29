@@ -6,7 +6,9 @@
 深度的封建社會模擬、家臣團內部政治（忠誠、派系、叛變風險）、
 令制國 → 城 → 郡多層級領地管理、城兵與農兵區分的軍事系統。
 
-- **正式版**：Godot 4.x + GDScript（`src/` 為預留）
+- **目前載體**：web app（Node.js + Express，比照 repeat 技術棧），
+  0002 核心系統已實作（主選單、常駐命令列、政務選單、地圖三模式、存讀檔、回合推進）
+- **Godot**：先擱置（`src/` 預留），規格書第 2 章 Godot 技術規格暫不適用
 - **規格權威**：`00.Documentation/0030.SPECs/0000.Product_SPEC.md` 與各模組規格
   （0001–0011）、`10. Development documents/1010.SRS/`（SRS_0002–SRS_0011）。
   不採用 MVP／階段計畫分法，開發直接以規格模組分 feature branch。
@@ -22,16 +24,30 @@
 ├── 0070.Reviews/              # 審查報告
 ├── 0080.Reports/              # 報告
 └── 0090.Miscellaneous/
-10. Development documents/1010.SRS/   # GDScript 介面規格（SRS_0002~SRS_0011）
+10. Development documents/1010.SRS/   # 模組 SRS（SRS_0002~SRS_0011）
 80.Character potrait/                 # 角色設計與立繪 prompt（0101~0116）
 81.Prompt_Character/                  # 角色生成 prompt
 .claude/                              # Claude Code Game Studios：72 skills + agents
 .agents/skills/                       # Matt Pocock skills 27 + UI design skills 3
 design/  docs/  production/           # 框架配套文件
-src/                                  # Godot 正式版預留
+index.js                              # Express 入口（port 5000）
+core/                                 # 核心系統：狀態機、存讀檔、初始劇本
+modules/                              # 子系統介面 stub（家臣團/領國/評議/戰爭軍備/情報）
+public/                               # 前端（原生 HTML/CSS/JS）
+tests/                                # node --test 測試
+saves/                                # 存檔 JSON（10 槽＋自動存檔）
+src/                                  # Godot 預留（擱置中）
 replit.md                             # Replit 專案狀態與工作規則
 SeniorPM.md                           # 每次任務 SOP（工作日誌、規格、對話紀錄）
 9999.工作日誌.csv                      # 所有工作記錄
+```
+
+## 啟動與測試
+
+```bash
+npm install
+npm start        # http://localhost:5000
+npm test         # node --test
 ```
 
 ## Branch 流程

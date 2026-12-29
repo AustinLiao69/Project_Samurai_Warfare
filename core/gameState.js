@@ -1,0 +1,174 @@
+'use strict';
+// 核心系統狀態機（SRS_0002 §2.3 回合流程、§6.1 列舉、FR-CORE-003/004/005/007）
+// 子系統內部邏輯不在本模組：政務呼叫委派 modules/，未實作者回傳結構化「模組未實作」。
+
+const GamePhase = Object.freeze({
+  MAIN_MENU: 'MAIN_MENU', POLITICS: 'POLITICS', MILITARY: 'MILITARY',
+  COUNCIL: 'COUNCIL', INTELLIGENCE: 'INTELLIGENCE', TURN_END: 'TURN_END',
+});
+const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '政務階段', MILITARY: '軍事階段',
+  COUNCIL: '評議階段', INTELLIGENCE: '情報階段', TURN_END: '回合結束' };
+
+const MapMode = Object.freeze({ FACTION: 'FACTION', DIPLOMACY: 'DIPLOMACY', TERRITORY: 'TERRITORY' });
+const MAP_MODE_ORDER = [MapMode.FACTION, MapMode.DIPLOMACY, MapMode.TERRITORY];
+const MAP_MODE_LABEL = { FACTION: '勢力圖', DIPLOMACY: '外交形勢圖', TERRITORY: '分封圖' };
+// 外交形勢圖顏色（0002 §四：紅＝敵對、藍＝同盟、綠＝婚姻、紫＝從屬）
+const DIPLOMACY_COLOR = { hostile: '#c0392b', alliance: '#2471a3', marriage: '#229954', vassal: '#7d3c98', neutral: '#9a8f7a' };
+const DIPLOMACY_LABEL = { hostile: '敵對', alliance: '同盟', marriage: '婚姻', vassal: '從屬', neutral: '中立' };
+
+// 常駐命令列 8 項（FR-CORE-003）
+const COMMAND_BAR = [
+  { id: 'load', label: '讀取存檔' }, { id: 'save', label: '儲存存檔' },
+  { id: 'main_menu', label: '回到主畫面' }, { id: 'faction_info', label: '勢力情報' },
+  { id: 'court_info', label: '朝廷情報' }, { id: 'shogunate_info', label: '幕府情報' },
+  { id: 'retainer_info', label: '武將情報' }, { id: 'map_switch', label: '地圖切換' },
+];
+
+// 政務主選單 9 項＋第二層子選單（FR-CORE-004/005）；target 為呼叫目標模組
+const POLITICS_MENU = [
+  { id: 'assign_role', label: '任命官職', target: 'retainer', sub: [] },
+  { id: 'govern_district', label: '治理郡城', target: 'territory', sub: [] },
+  { id: 'apply_law', label: '施行法令', target: 'core', sub: [] },
+  { id: 'inspect_territory', label: '視察地方', target: 'core',
+    sub: ['各郡城狀況'] }, // 點選郡城觸發事件，事件池待設計（OI-CORE-04）
+  { id: 'hold_ceremony', label: '舉行典禮', target: 'core',
+    sub: ['圍獵', '茶會', '慶賀', '接見使節'] },
+  { id: 'open_council', label: '評定會議', target: 'council',
+    sub: ['政務提案', '軍事計畫', '人事任免', '情報行動'] },
+  { id: 'recruit_peasants', label: '召集農民兵', target: 'military',
+    sub: ['選擇郡城'] },
+  { id: 'manage_retainers', label: '家臣管理', target: 'retainer',
+    sub: ['任免家臣', '評定忠誠', '獎賞家臣：家寶', '獎賞家臣：感謝狀', '獎賞家臣：賜字', '獎賞家臣：改姓'] },
+  { id: 'grant_territory', label: '授予知行', target: 'territory',
+    sub: ['選擇封地（郡／城）', '指定受封者', '確認知行分配'] },
+];
+
+function notImplemented(moduleLabel, action) {
+  return { success: false, implemented: false, module: moduleLabel, action,
+    message: `「${moduleLabel}」模組尚未實作（介面已定義，待對應規格模組 branch 實作）` };
+}
+
+class GameState {
+  constructor(gameData) {
+    this.data = gameData || null;
+    this.phase = GamePhase.MAIN_MENU;
+    this.mapMode = MapMode.FACTION;
+    this.localProvinceId = null; // 地方地圖模式（FR-CORE-008），null＝全國地圖
+    this.log = [];
+  }
+  get inGame() { return !!this.data; }
+
+  startGame(gameData) {
+    this.data = gameData;
+    this.phase = GamePhase.POLITICS;
+    this.mapMode = MapMode.FACTION;
+    this.localProvinceId = null;
+    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，政務階段開始`];
+    return this.snapshot();
+  }
+  backToMainMenu() {
+    this.data = null; this.phase = GamePhase.MAIN_MENU; this.localProvinceId = null;
+    return { phase: this.phase };
+  }
+
+  // 地圖模式循環切換（FR-CORE-007）
+  switchMapMode() {
+    const i = MAP_MODE_ORDER.indexOf(this.mapMode);
+    this.mapMode = MAP_MODE_ORDER[(i + 1) % MAP_MODE_ORDER.length];
+    return this.mapMode;
+  }
+  enterLocalMap(provinceId) {
+    if (!this.data || !this.data.provinces.some(p => p.id === provinceId)) return null;
+    this.localProvinceId = provinceId;
+    return this.provinceDetail(provinceId);
+  }
+  exitLocalMap() { this.localProvinceId = null; }
+
+  faction(id) { return this.data.factions.find(f => f.id === id) || null; }
+  retainerName(id) {
+    const r = this.data.retainers.find(r => r.id === id);
+    return r ? r.name : (id || '—');
+  }
+
+  // 全國地圖：依目前模式回傳每令制國的顯示色與標示（FR-CORE-007/009）
+  mapView() {
+    const player = this.faction(this.data.playerFactionId);
+    const provinces = this.data.provinces.map(p => {
+      const owner = this.faction(p.factionId);
+      let color, badge;
+      if (this.mapMode === MapMode.DIPLOMACY) {
+        const rel = p.factionId === player.id ? 'neutral' : (player.diplomacy[p.factionId] || 'neutral');
+        color = p.factionId === player.id ? player.color : DIPLOMACY_COLOR[rel];
+        badge = p.factionId === player.id ? '自家領' : DIPLOMACY_LABEL[rel];
+      } else if (this.mapMode === MapMode.TERRITORY) {
+        color = owner.color;
+        badge = `知行：${this.retainerName(p.holderId)}`;
+      } else {
+        color = owner.color;
+        badge = `⚑ ${owner.crest}`;
+      }
+      return { id: p.id, name: p.name, factionId: p.factionId, factionName: owner.name,
+        color, badge, castleCount: p.castles.length };
+    });
+    const armies = this.data.armies.map(a => {
+      const own = a.factionId === this.data.playerFactionId;
+      if (own || a.scouted) {
+        return { id: a.id, rumor: false, provinceId: a.provinceId,
+          label: `⚑ ${this.retainerName(a.commanderId)} 軍 ${a.troops} 人${a.direction ? '（' + a.direction + '）' : ''}` };
+      }
+      return { id: a.id, rumor: true, provinceId: a.provinceId, label: '謠言：似有大軍集結（未偵查）' };
+    });
+    return { mode: this.mapMode, modeLabel: MAP_MODE_LABEL[this.mapMode], provinces, armies };
+  }
+
+  // 地方地圖：城與郡詳情（FR-CORE-008）
+  provinceDetail(provinceId) {
+    const p = this.data.provinces.find(p => p.id === provinceId);
+    if (!p) return null;
+    const owner = this.faction(p.factionId);
+    return { id: p.id, name: p.name, factionName: owner.name, holderName: this.retainerName(p.holderId),
+      castles: p.castles.map(c => ({ id: c.id, name: c.name, level: c.level,
+        lordName: this.retainerName(c.assignedRetainerId),
+        districts: c.districts.map(d => ({ ...d })) })) };
+  }
+
+  // 回合結束（SRS §2.3 流程）：各結算步驟委派子系統，未實作步驟明記於 log，不假裝結算
+  endTurn(hooks) {
+    if (!this.data) throw new Error('尚未開始遊戲');
+    const steps = [];
+    const run = (label, fn) => {
+      const r = fn ? fn() : notImplemented(label, 'end_turn');
+      steps.push({ step: label, implemented: !!(r && r.implemented), message: (r && r.message) || '' });
+    };
+    this.phase = GamePhase.TURN_END;
+    run('事件結算', hooks && hooks.events);
+    run('收入結算', hooks && hooks.collectAll);
+    run('評議觸發檢查', hooks && hooks.councilCheck);
+    run('情報階段', hooks && hooks.intelligence);
+    // 時間推進：一回合＝一個月
+    this.data.currentTurn += 1;
+    this.data.currentMonth += 1;
+    if (this.data.currentMonth > 12) { this.data.currentMonth = 1; this.data.currentYear += 1; }
+    this.phase = GamePhase.POLITICS;
+    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，政務階段開始`;
+    this.log.push(msg);
+    return { steps, snapshot: this.snapshot() };
+  }
+
+  snapshot() {
+    if (!this.data) return { phase: this.phase, phaseLabel: PHASE_LABEL[this.phase], inGame: false };
+    const player = this.faction(this.data.playerFactionId);
+    return {
+      inGame: true, phase: this.phase, phaseLabel: PHASE_LABEL[this.phase],
+      turn: this.data.currentTurn, year: this.data.currentYear, month: this.data.currentMonth,
+      scenarioName: this.data.scenarioName,
+      playerFaction: { id: player.id, name: player.name, gold: player.gold, militarySupply: player.militarySupply },
+      mapMode: this.mapMode, mapModeLabel: MAP_MODE_LABEL[this.mapMode],
+      localProvinceId: this.localProvinceId,
+      log: this.log.slice(-20),
+    };
+  }
+}
+
+module.exports = { GamePhase, PHASE_LABEL, MapMode, MAP_MODE_ORDER, MAP_MODE_LABEL,
+  DIPLOMACY_COLOR, DIPLOMACY_LABEL, COMMAND_BAR, POLITICS_MENU, notImplemented, GameState };
