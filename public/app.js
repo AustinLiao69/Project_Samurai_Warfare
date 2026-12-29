@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
+  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -250,7 +250,7 @@ async function openSlots(mode, fromMainMenu) {
 function buildIntelMenu() {
   const box = $('#intelMenu'); if (!box) return; box.innerHTML = '';
   [['情報戰', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); }],
-   ['地圖', () => { const m = document.getElementById('mapArea'); if (m) m.scrollIntoView({ behavior: 'smooth' }); }],
+   ['地圖', () => { const slot = document.getElementById('mapSlot'), m = document.getElementById('mapArea'); if (slot && m) { slot.appendChild(m); m.hidden = false; } goToPage('page-map'); }],
    ['勢力情報', () => runCommand('faction_info')],
    ['朝廷情報', () => runCommand('court_info')],
    ['幕府情報', () => runCommand('shogunate_info')],
