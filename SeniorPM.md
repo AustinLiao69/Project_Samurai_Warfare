@@ -1,7 +1,7 @@
 # SeniorPM — 每次任務標準作業程序（SOP）
 
 **適用對象**：Agent（每次與 AustinLiao69 進行開發任務後必須執行）
-**最後更新**：2026-05-01（第五次回饋後）
+**最後更新**：2026-12-29（刪除 MVP／階段計畫，改以規格書為準）
 
 ---
 
@@ -26,17 +26,18 @@ MM    DD    Description    Progress
 
 ---
 
-### ✅ Step 2 — 更新功能規格（PM006.MVP_SRS.md）
+### ✅ Step 2 — 更新功能規格（規格書）
 
-**位置**：`00.Documentation/0050.MVP/PM006.MVP_SRS.md`
+**位置**：`00.Documentation/0030.SPECs/`（0000.Product_SPEC 與模組規格 0001–0011）、
+`10. Development documents/1010.SRS/`（SRS_0002–SRS_0011）
+
+**原則**：一切以規格書為準，不採用 MVP／階段計畫分法，
+開發直接以規格模組分 feature branch。
 
 **更新項目（視變更內容選擇）**：
 - **版本號與最後更新日期**（文件頂端）
-- **三、UI 架構**：若有新的介面設計或互動方式
-- **五、功能需求**：新增 UC-xxx 條目描述新功能
-- **六、資料模型**：若有新增/修改欄位（如 chatelain/daikan）
-- **十、API 規格**：若有新增/修改 API 路由
-- **十二、版本更新歷史**：每次更新必填，描述本次主要變更
+- 對應模組規格的功能需求、資料模型、介面定義
+- 版本更新歷史：描述本次主要變更
 
 ---
 
@@ -44,7 +45,7 @@ MM    DD    Description    Progress
 
 **位置**：`00.Documentation/0.對話/YYYYMMDD.主題.md`
 
-**格式參考**：`20260430.MVP第二次回饋紀錄.md`
+**格式參考**：`20261229.專案整理啟動.md`
 
 **規則**：
 - 每次有意義的回饋/需求討論 → 建立新的對話紀錄檔案
@@ -74,8 +75,8 @@ MM    DD    Description    Progress
 | 檢查項目 | 是否完成 |
 |---------|---------|
 | 9999.工作日誌.csv 已新增本次所有項目 | ☐ |
-| PM006 版本號已更新 | ☐ |
-| PM006 相關 UC / 資料模型 / 版本歷史已更新 | ☐ |
+| 規格書版本號已更新（如有變更） | ☐ |
+| 規格書相關需求 / 資料模型 / 版本歷史已更新 | ☐ |
 | 0.對話/ 已建立本次紀錄檔案 | ☐ |
 | SeniorPM.md 本身是否需要更新（如有新規則） | ☐ |
 
@@ -86,11 +87,7 @@ MM    DD    Description    Progress
 | 用途 | 路徑 |
 |------|------|
 | 工作日誌 | `9999.工作日誌.csv` |
-| MVP SRS（主規格書）| `00.Documentation/0050.MVP/PM006.MVP_SRS.md` |
+| 主規格書 | `00.Documentation/0030.SPECs/0000.Product_SPEC.md` |
+| 模組規格 | `00.Documentation/0030.SPECs/`（0001–0011） |
+| SRS | `10. Development documents/1010.SRS/`（SRS_0002–SRS_0011） |
 | 對話紀錄資料夾 | `00.Documentation/0.對話/` |
-| MVP Webapp 進入點 | `00.Documentation/0050.MVP/webapp/app.py` |
-| 初始資料 | `00.Documentation/0050.MVP/webapp/data/initial.py` |
-| 遊戲邏輯 | `00.Documentation/0050.MVP/webapp/game/logic.py` |
-| 前端 JS | `00.Documentation/0050.MVP/webapp/static/js/game.js` |
-| CSS | `00.Documentation/0050.MVP/webapp/static/css/style.css` |
-| 模板資料夾 | `00.Documentation/0050.MVP/webapp/templates/` |

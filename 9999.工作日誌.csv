@@ -94,3 +94,4 @@ MM       DD      Description        Progress
 12       29       專案整理啟動：以 MVP 建 dev branch（bd0a72f2），main 不動，整理 branch 122901-feature-repo-cleanup-and-matt-pocock-skills       Done
 12       29       導入 Matt Pocock skills 27 個與 UI design skills 3 個（frontend-design/ui-ux-pro-max/impeccable 安全版）至 .agents/skills/，共 225 檔       Done
 12       29       README.md 與 replit.md 更新至現況，新增 PM009.Skills使用指南.md       Done
+12       29       刪除 MVP 與階段計畫：移除 PM002 開發藍圖、規格書第 5 章開發階段規劃、00.Documentation/0050.MVP 整包（含 webapp）與 main.py，一切以規格書為準、直接以規格模組分 feature branch       Done
