@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildPages(); watchPageScroll();
+  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -125,18 +125,37 @@ function buildPolitics() {
     item.sub.forEach(sub => {
       const sb = document.createElement('button');
       sb.textContent = sub;
-      sb.onclick = () => runPolitics(item, sub);
+      sb.onclick = () => openPoliticsPage(item, sub);
       subBox.appendChild(sb);
     });
-    btn.onclick = () => {
-      if (item.sub.length) subBox.hidden = !subBox.hidden;
-      else runPolitics(item, null);
-    };
+    btn.onclick = () => openPoliticsPage(item);
     box.append(btn, subBox);
   });
 }
 const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
   govern: 'territory', grant_fief: 'territory', levy: 'military', council: 'council' };
+function ensurePage(id, title) {
+  let el = document.getElementById(id);
+  if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
+  el.innerHTML = '<button class="back-home">← 回主頁面</button>' + `<h2 class="page-title">${title}</h2><div class="sub-body"></div>`;
+  el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  return el;
+}
+async function openPoliticsPage(item, sub) {
+  const el = ensurePage('politics-' + item.id, item.label);
+  goToPage(el.id);
+  const body = el.querySelector('.sub-body');
+  if (item.sub.length && !sub) {
+    body.innerHTML = item.sub.map(x => `<button class="action-link">${x} →</button>`).join('');
+    body.querySelectorAll('button').forEach((b, i) => b.onclick = () => openPoliticsPage(item, item.sub[i]));
+    return;
+  }
+  body.innerHTML = '<p class="ret-meta">執行中…</p>';
+  const r = await post(`/api/politics/${item.id}`, { sub });
+  const res = r.result || {};
+  body.innerHTML = `<p class="ret-msg">${res.message || (res.success ? '完成' : '未完成')}</p>`;
+  loadAllPages();
+}
 async function runPolitics(item, sub) {
   if (item.id === 'assign_role' || (item.id === 'manage_retainers' && sub === '任免家臣')) {
     goToPage('page-retainer'); return openRetainerPanel();
@@ -157,12 +176,13 @@ $('#endTurn').onclick = async () => {
   if (!r.success) return showDialog('結束回合', `<p>${r.message}</p>`);
   renderHud(r.snapshot); renderMap(r.map);
   const steps = r.steps.map(s => `<li>${s.step}：${s.implemented ? '已結算' : '未實作（' + s.message + '）'}</li>`).join('');
-  showDialog('回合結束', `<ul>${steps}</ul><p>已自動存檔（${r.autoSave.name}）。</p>`);
+  showDialog('回合結束', `<ul>${steps}</ul><p>已自動存檔（${r.autoSave.name}）。</p><p>新月份開始，召開評定會議。</p>`,
+    [{ label: '召開評定', onClick: () => { goToPage('page-council'); openModulePanel('council'); } }, { label: '稍後' }]);
 };
 
 // 常駐命令列 8 項
 function buildCommandBar() {
-  const bar = $('#commandBar'); bar.innerHTML = '';
+  const bar = $('#settingsMenu'); if (!bar) return; bar.innerHTML = '';
   commandBar.forEach(cmd => {
     const btn = document.createElement('button');
     btn.textContent = cmd.label;
@@ -227,6 +247,17 @@ async function openSlots(mode, fromMainMenu) {
   });
 }
 
+function buildIntelMenu() {
+  const box = $('#intelMenu'); if (!box) return; box.innerHTML = '';
+  [['情報戰', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); }],
+   ['地圖', () => { const m = document.getElementById('mapArea'); if (m) m.scrollIntoView({ behavior: 'smooth' }); }],
+   ['勢力情報', () => runCommand('faction_info')],
+   ['朝廷情報', () => runCommand('court_info')],
+   ['幕府情報', () => runCommand('shogunate_info')],
+   ['武將情報', () => runCommand('retainer_info')]].forEach(([label, fn]) => {
+    const b = document.createElement('button'); b.textContent = label; b.onclick = fn; box.appendChild(b);
+  });
+}
 function buildPages() {
   const pages = $('#pages');
   MODULE_BUTTONS.forEach(([name, label]) => {
@@ -270,7 +301,7 @@ function goToPage(id) {
   if (el) pages.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
 }
 $('#commandToggle').onclick = () => {
-  const bar = $('#commandBar'); const open = bar.hidden;
+  const bar = $('#settingsMenu'); if (!bar) return; const open = bar.hidden;
   bar.hidden = !open;
   $('#commandToggle').textContent = open ? '命令列 ▾' : '命令列 ▸';
   $('#commandToggle').setAttribute('aria-expanded', String(open));
@@ -362,7 +393,7 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['intrigue', '封建權謀'], ['territory', '領國'], ['military', '戰爭軍備'], ['council', '評議'], ['intelligence', '情報'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const MODULE_BUTTONS = [['intrigue', '權謀'], ['territory', '領國'], ['military', '戰爭軍備'], ['intelligence', '情報'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 function buildModuleMenu() {
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
   MODULE_BUTTONS.forEach(([name, label]) => {

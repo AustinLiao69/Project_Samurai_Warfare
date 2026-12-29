@@ -123,7 +123,7 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
     message: '幕府情報：足利幕府名存實亡，將軍權威僅及畿內；幕府派家臣擁護將軍權威（派系細則 0010）。' }; },
   panel(g) { const i = ensure(g);
     const enemies = g.factions.filter(f => f.id !== g.playerFactionId);
-    return { title: '情報・忍者任務', lines: [
+    return { title: '情報戰・忍者任務', lines: [
       ...i.ninjas.map(n => `${n.name} Lv${n.level} 專精${n.specialization} ${n.available ? '待命' : '任務中'}${n.exposed ? '（身分暴露）' : ''}`),
       ...i.missions.map(m => `任務 ${m.type} 剩 ${m.turnsLeft} 回合（成功率 ${m.rate}%）`),
       ...Object.entries(i.intel).flatMap(([fid, v]) => v.reports.map(r => `情報：${r.text}`)),
