@@ -10,6 +10,10 @@ const territory = require('./modules/territory');
 const council = require('./modules/council');
 const military = require('./modules/military');
 const intelligence = require('./modules/intelligence');
+const intrigue = require('./modules/intrigue');
+const postwar = require('./modules/postwar');
+const faction = require('./modules/faction');
+const evaluation = require('./modules/evaluation');
 
 const app = express();
 app.use(express.json());
@@ -54,9 +58,12 @@ app.post('/api/game/end-turn', async (req, res) => {
   if (!requireGame(res)) return;
   try {
     const result = game.endTurn({
+      events: () => { const a = intrigue.checkRebellion(game.data); const b = postwar.recovery(game.data);
+        return { implemented: true, message: [a.message, b.message].join('；') }; },
       collectAll: () => territory.collectAll(game.data),
       councilCheck: () => council.checkAutoTrigger(game.data),
       intelligence: () => intelligence.processMissions(game.data),
+      military: () => military.upkeep(game.data),
     });
     const auto = await saveSystem.autoSave(game.data);
     res.json({ success: true, steps: result.steps, snapshot: result.snapshot, map: game.mapView(), autoSave: auto });
@@ -88,9 +95,9 @@ const POLITICS_DISPATCH = {
   inspect_territory: () => notImplemented('核心系統・視察地方（事件池待設計 OI-CORE-04）', 'inspect_territory'),
   hold_ceremony: () => notImplemented('核心系統・舉行典禮', 'hold_ceremony'),
   open_council: (sub) => council.openCouncil(game.data, sub),
-  recruit_peasants: (sub, body) => military.recruitPeasants(game.data, body.districtId),
+  recruit_peasants: (sub, body) => body.districtId ? military.recruitPeasants(game.data, body.districtId) : { success: true, implemented: true, message: '召集農民兵：請於戰爭軍備面板選擇郡城' },
   manage_retainers: (sub, body) => retainer.manageRetainers(game.data, sub, body),
-  grant_territory: (sub, body) => territory.grantTerritory(game.data, body.territoryId, body.retainerId),
+  grant_territory: (sub, body) => body.territoryId ? territory.grantTerritory(game.data, body.territoryId, body.retainerId) : territory.governDistrict(game.data),
 };
 app.get('/api/politics', (req, res) => res.json({ menu: POLITICS_MENU }));
 app.post('/api/politics/:id', (req, res) => {
@@ -126,10 +133,26 @@ app.get('/api/info/:kind', (req, res) => {
   switch (req.params.kind) {
     case 'faction': return res.json({ title: '勢力情報', factions: intelligence.factionInfo(game.data) });
     case 'retainers': return res.json({ title: '武將情報', retainers: retainer.getAll(game.data) });
-    case 'court': return res.json({ title: '朝廷情報', result: intelligence.courtInfo() });
-    case 'shogunate': return res.json({ title: '幕府情報', result: intelligence.shogunateInfo() });
+    case 'court': return res.json({ title: '朝廷情報', result: intelligence.courtInfo(game.data) });
+    case 'shogunate': return res.json({ title: '幕府情報', result: intelligence.shogunateInfo(game.data) });
     default: return res.status(404).json({ success: false, message: '找不到該情報' });
   }
+});
+
+// 模組面板（0004 起逐模組加入）：GET 回標題/內容行/操作表單，POST 執行操作
+const MODULES = { intrigue, territory, military, council, intelligence, postwar, faction, evaluation };
+app.get('/api/modules/:name', (req, res) => {
+  if (!requireGame(res)) return;
+  const m = MODULES[req.params.name];
+  if (!m || !m.panel) return res.status(404).json({ success: false, message: '找不到該模組面板' });
+  res.json({ success: true, panel: m.panel(game.data) });
+});
+app.post('/api/modules/:name/:action', (req, res) => {
+  if (!requireGame(res)) return;
+  const m = MODULES[req.params.name];
+  if (!m || !m.action) return res.status(404).json({ success: false, message: '找不到該模組操作' });
+  const result = m.action(game.data, req.params.action, req.body || {});
+  res.status(result.success ? 200 : 400).json({ ...result, panel: m.panel(game.data), snapshot: game.snapshot() });
 });
 
 // 存讀檔（FR-CORE-010/011）：槽位 1..10，0 為自動存檔（唯讀載入）
@@ -172,10 +195,10 @@ app.delete('/api/saves/:slot', async (req, res) => {
 app.post('/api/custom-retainer', (req, res) => {
   const name = ((req.body && req.body.name) || '').trim();
   if (!name) return res.status(400).json({ success: false, message: '請輸入武將姓名' });
-  const entry = { id: `custom_${Date.now()}`, name, evaluation: '（初始評價待 0011 武將評價模組定義）' };
-  if (game.inGame) game.data.customRetainers.push(entry);
-  res.json({ success: true, retainer: entry,
-    note: game.inGame ? '已加入本局自創武將清單' : '尚未開始遊戲，僅建立名片（開局後再建立才會入局）' });
+  if (game.inGame) { const r = evaluation.createCustom(game.data, { name, focus: req.body.focus });
+    return res.json({ success: true, retainer: r.retainer, note: r.message }); }
+  res.json({ success: true, retainer: { name, evaluation: '開局後建立才會入局' },
+    note: '尚未開始遊戲，僅建立名片（開局後再建立才會入局）' });
 });
 app.get('/api/titles', (req, res) => {
   res.json({ title: '稱號一覽', titles: game.inGame ? game.data.titles : [],

@@ -36,14 +36,14 @@ test('回合推進：一回合一個月、跨年、階段回政務', () => {
   assert.equal(game.phase, 'POLITICS');
 });
 
-test('回合結算步驟：未實作子系統明示 implemented=false', () => {
+test('回合結算步驟：收入結算已實作（0005）、未接 hooks 明示', () => {
   const game = new GameState();
   game.startGame(buildScenario());
   const territory = require('../modules/territory');
   const r = game.endTurn({ collectAll: () => territory.collectAll(game.data) });
   const income = r.steps.find(s => s.step === '收入結算');
-  assert.equal(income.implemented, false);
-  assert.match(income.message, /尚未實作/);
+  assert.equal(income.implemented, true);
+  assert.match(income.message, /年貢結算/);
 });
 
 test('地圖模式循環：勢力圖→外交形勢圖→分封圖→勢力圖', () => {
@@ -112,60 +112,14 @@ test('存讀檔 roundtrip：10 槽＋自動存檔、真實檔案（fallback 後�
 });
 
 // ---- API 真實路徑（ephemeral port + fetch） ----
-let server, base;
-before(async () => {
-  process.env.SAVE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sengoku-api-'));
-  delete process.env.DATABASE_URL; // API 測試走本機檔案 fallback，不碰真 DB
-  delete require.cache[require.resolve('../index.js')];
-  const { app } = require('../index.js');
-  await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
-  base = `http://127.0.0.1:${server.address().port}`;
-});
-after(() => server && server.close());
-const post = (p, body) => fetch(base + p, { method: 'POST',
-  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
-  .then(r => r.json());
 
-test('API：主選單四選項', async () => {
-  const r = await fetch(base + '/api/menu').then(r => r.json());
-  assert.deepEqual(r.options.map(o => o.label), ['從頭開始', '讀取存檔', '自創武將', '稱號一覽']);
-});
 
-test('API：新遊戲→地圖切換→結束回合（自動存檔）→存讀檔', async () => {
-  let r = await post('/api/game/new');
-  assert.equal(r.snapshot.year, 1560);
-  assert.equal(r.map.modeLabel, '勢力圖');
-  r = await post('/api/map/switch-mode');
-  assert.equal(r.map.modeLabel, '外交形勢圖');
-  r = await post('/api/game/end-turn');
-  assert.equal(r.snapshot.month, 6);
-  assert.equal(r.autoSave.empty, false);
-  assert.ok(r.steps.every(s => s.implemented === false)); // 子系統皆未實作，明示
-  r = await post('/api/saves/1', { name: 'API測試' });
-  assert.equal(r.slot.name, 'API測試');
-  await post('/api/game/end-turn'); // 推進到 7 月
-  r = await post('/api/saves/1/load');
-  assert.equal(r.snapshot.month, 6); // 讀回存檔的 6 月
-});
 
-test('API：政務委派子系統回傳未實作、子選項驗證', async () => {
-  let r = await post('/api/politics/open_council', { sub: '政務提案' });
-  assert.equal(r.result.implemented, false);
-  assert.match(r.result.message, /評議/);
-  const bad = await fetch(base + '/api/politics/hold_ceremony', { method: 'POST',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sub: '不存在' }) });
-  assert.equal(bad.status, 400);
-});
 
-test('API：情報面板與自創武將、稱號一覽', async () => {
-  let r = await fetch(base + '/api/info/retainers').then(r => r.json());
-  assert.ok(r.retainers.some(x => x.name === '織田信長'));
-  assert.ok(!('eval' in r.retainers[0])); // 內部評價數值不外露
-  r = await post('/api/custom-retainer', { name: '測試武將' });
-  assert.equal(r.success, true);
-  r = await fetch(base + '/api/titles').then(r => r.json());
-  assert.deepEqual(r.titles, []);
-});
+
+
+
+
 
 // ---- DB 環境判定與護欄（純函式；真 Postgres 連線待 Replit dev 驗證，不以 mock 冒充） ----
 test('環境判定：NODE_ENV=production 或 REPLIT_DEPLOYMENT=1 為正式區，其餘 dev', () => {

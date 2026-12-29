@@ -4,6 +4,8 @@
 // 層級封閉（FR-RET-003/008）：任命/解除只能由直屬上司執行，大名不得直接干涉二級家臣團。
 // 忠誠度（0004）、武將評價（0011）、派系行為（0010）不在本模組，維持 stub 明標。
 const { notImplemented } = require('../core/gameState');
+const intrigue = require('./intrigue');
+const evaluation = require('./evaluation');
 const LABEL = '家臣團（0003）';
 
 const RANK = Object.freeze({
@@ -150,8 +152,8 @@ function publicRetainer(gameData, r) {
     superiorId: r.superiorId, superiorName: sup ? sup.name : null,
     subordinateCount: subordinates(gameData, r.id).length,
     groupForces: groupTotalForces(gameData, r.id),
-    evaluation: '（文字評語待 0011 武將評價模組）',
-    loyalty: '（忠誠評定待 0004 封建權謀模組）' };
+    evaluation: evaluation.evaluationOf(r),
+    loyalty: intrigue.displayLoyalty(r).level };
 }
 function getAll(gameData) { return factionRetainers(gameData).map(r => publicRetainer(gameData, r)); }
 function tree(gameData) {
@@ -181,9 +183,9 @@ module.exports = {
       if (params.action === 'dismiss') return dismiss(gameData, params);
       return ok('家臣管理・任免家臣', { tree: tree(gameData) });
     }
-    if (action === '評定忠誠') return notImplemented('封建權謀（0004）・忠誠評定', 'loyalty');
+    if (action === '評定忠誠') return { success: true, implemented: true, message: '忠誠評定（僅顯示已知分級）', assessments: intrigue.assess(gameData) };
     if (String(action).startsWith('獎賞家臣')) return this.rewardRetainer(gameData, params.retainerId, action);
     return fail(`家臣管理沒有「${action}」`);
   },
-  rewardRetainer() { return notImplemented('封建權謀（0004）・獎賞忠誠加成', 'reward_retainer'); },
+  rewardRetainer(gameData, retainerId, action) { const t = String(action||'').replace('獎賞家臣：',''); return intrigue.reward(gameData, retainerId, t); },
 };

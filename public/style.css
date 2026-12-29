@@ -163,3 +163,6 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 @media (max-width: 720px) {
   .ret-dismiss { margin-left: 0; }
 }
+
+.mod-lines{line-height:1.7;padding-left:1.2rem}.mod-form{margin-top:1rem}
+#moduleMenu button{min-height:44px;width:100%;margin:.2rem 0}

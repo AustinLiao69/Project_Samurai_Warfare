@@ -47,7 +47,9 @@ SeniorPM.md                           # 每次任務 SOP（工作日誌、規格
 ```bash
 npm install
 npm start        # http://localhost:5000
-npm test         # node --test
+npm test         # 全部（UT+SIT）
+npm run test:ut  # 單元測試 tests/*.ut.test.js（純邏輯）
+npm run test:sit # 整合測試 tests/*.sit.test.js（真 API 流程）
 ```
 
 ## Branch 流程
@@ -80,3 +82,11 @@ UI design skills（frontend-design、ui-ux-pro-max、impeccable 安全版），
 - 啟動時自動 migration 建表（`save_slots`、`meta`），idempotent 可重跑
 - 無 `DATABASE_URL` 時：dev fallback 本機 JSON 檔 `saves/`（本機測試用）；
   正式區直接報錯不 fallback，避免正式資料寫錯地方
+- 0004 封建權謀：已實作（累積 branch）
+- 0005 領國：已實作（累積 branch）
+- 0006 戰爭軍備：已實作（累積 branch）
+- 0007 評議：已實作（累積 branch）
+- 0008 情報：已實作（累積 branch）
+- 0009 戰後處置：已實作（累積 branch）
+- 0010 派系思想：已實作（累積 branch）
+- 0011 武將評價：已實作（累積 branch）

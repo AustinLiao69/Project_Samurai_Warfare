@@ -13,7 +13,7 @@
 - 0002 核心系統 web 版已實作：主選單四選項、常駐命令列 8 項、政務 9 項＋子選單、
   地圖三模式切換＋地方地圖、存讀檔 10 槽＋自動存檔、結束回合推進月份
 - 家臣團（0003）已實作：三層級組織、任命/解除回收、層級封閉、組織樹 UI；領國/評議/戰爭軍備/情報為介面 stub
-- 啟動：`npm install && npm start`（port `process.env.PORT || 5000`）；測試：`npm test`
+- 啟動：`npm install && npm start`（port `process.env.PORT || 5000`）；測試分層：`npm run test:ut`（單元）／`npm run test:sit`（API 整合）／`npm test`（全部）；branch 跑 UT、併 dev 跑全部
 - Godot 先擱置，`src/` 為預留
 
 ## Branch
@@ -73,3 +73,11 @@ index.js  core/  modules/  public/  tests/  saves/   ← web app（Node+Express�
 - 啟動時自動 migration 建表（`save_slots`、`meta`），idempotent 可重跑
 - 無 `DATABASE_URL` 時：dev fallback 本機 JSON 檔 `saves/`（本機測試用）；
   正式區直接報錯不 fallback，避免正式資料寫錯地方
+- 0004 封建權謀：已實作（累積 branch）
+- 0005 領國：已實作（累積 branch）
+- 0006 戰爭軍備：已實作（累積 branch）
+- 0007 評議：已實作（累積 branch）
+- 0008 情報：已實作（累積 branch）
+- 0009 戰後處置：已實作（累積 branch）
+- 0010 派系思想：已實作（累積 branch）
+- 0011 武將評價：已實作（累積 branch）

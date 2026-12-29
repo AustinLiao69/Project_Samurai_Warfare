@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  buildPolitics(); buildCommandBar();
+  buildPolitics(); buildCommandBar(); buildModuleMenu();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -296,4 +296,41 @@ function renderRetainerPanel(message) {
       renderRetainerPanel(r.message);
     }));
   $('#backMap2').onclick = async () => renderMap((await api('/api/game/state')).map);
+}
+
+// ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
+const MODULE_BUTTONS = [['intrigue', '封建權謀'], ['territory', '領國'], ['military', '戰爭軍備'], ['council', '評議'], ['intelligence', '情報'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+function buildModuleMenu() {
+  const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
+  MODULE_BUTTONS.forEach(([name, label]) => {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = () => openModulePanel(name); box.appendChild(b);
+  });
+}
+async function openModulePanel(name, message) {
+  const r = await api(`/api/modules/${name}`);
+  if (!r.success) return showDialog('模組', `<p>${r.message}</p>`);
+  renderModulePanel(name, r.panel, message);
+}
+function renderModulePanel(name, panel, message) {
+  $('#map').hidden = true;
+  $('#mapTitle').innerHTML = `${panel.title} <button id="backMap3">回全國地圖</button>`;
+  const el = $('#localMap'); el.hidden = false;
+  el.innerHTML = (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+    '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
+    (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
+    panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
+      a.fields.map(f => f.options
+        ? `<label>${f.label}<select name="${f.name}">` +
+          f.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('') + '</select></label>'
+        : `<label>${f.label}<input name="${f.name}" ${f.type ? `type="${f.type}"` : ''} ${f.value != null ? `value="${f.value}"` : ''}></label>`).join('') +
+      '<button type="submit">執行</button></form>').join('');
+  el.querySelectorAll('.mod-form').forEach(form => form.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
+    const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
+    if (r.snapshot) renderHud(r.snapshot);
+    renderModulePanel(name, r.panel || panel, r.message);
+  });
+  $('#backMap3').onclick = async () => renderMap((await api('/api/game/state')).map);
 }
