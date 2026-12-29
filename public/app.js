@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  buildPolitics(); buildCommandBar();
+  buildPolitics(); buildCommandBar(); buildModuleMenu();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -127,6 +127,9 @@ function buildPolitics() {
   });
 }
 async function runPolitics(item, sub) {
+  if (item.id === 'assign_role' || (item.id === 'manage_retainers' && sub === '任免家臣')) {
+    return openRetainerPanel();
+  }
   const r = await post(`/api/politics/${item.id}`, { sub });
   const res = r.result || {};
   showDialog(`政務：${item.label}${sub ? '・' + sub : ''}`,
@@ -169,8 +172,12 @@ async function runCommand(id) {
   let html = '';
   if (r.factions) html = '<ul>' + r.factions.map(f =>
     `<li>${f.name}（${f.crest}）：${f.provinces.join('、') || '無領地'}</li>`).join('') + '</ul>';
-  else if (r.retainers) html = '<ul>' + r.retainers.map(x =>
-    `<li>${x.name}（${x.rank}・${x.lineage}）${x.evaluation}</li>`).join('') + '</ul>';
+  else if (r.retainers) {
+    html = '<ul>' + r.retainers.map(x =>
+      `<li>${x.name}（${x.rank}・${x.lineage}・兵力 ${x.forces}${x.superiorName ? '・直屬' + x.superiorName : ''}）${x.evaluation}</li>`).join('') + '</ul>';
+    return showDialog(r.title || '武將情報', html,
+      [{ label: '家臣團組織', onClick: openRetainerPanel }, { label: '關閉' }]);
+  }
   else html = `<p>${(r.result && r.result.message) || r.message || ''}</p>`;
   showDialog(r.title || '情報', html);
 }
@@ -205,3 +212,115 @@ async function openSlots(mode, fromMainMenu) {
 }
 
 init();
+
+// ---- 家臣團組織樹（0003）：層級縮排、兵力小計、任命/解除 ----
+// 設計（frontend-design）：組織樹即軍團編制表——旗幟色階級籤＋縮排指揮鏈；
+// ui-ux-pro-max：觸控 >=44px、手機單欄不裁切、操作結果即時回饋。
+let retainerTree = null;
+async function openRetainerPanel() {
+  const r = await api('/api/retainers/tree');
+  if (!r.success) return showDialog('家臣團', `<p>${r.message}</p>`);
+  retainerTree = r;
+  renderRetainerPanel();
+}
+function flattenTree(node, depth, out) {
+  out = out || [];
+  out.push({ ...node, depth });
+  (node.children || []).forEach(c => flattenTree(c, depth + 1, out));
+  return out;
+}
+function renderRetainerPanel(message) {
+  const flat = flattenTree(retainerTree.root, 0);
+  const direct = flat.filter(x => x.rank === '直臣');
+  const ronin = retainerTree.ronin || [];
+  const candidates = [...direct, ...ronin];
+  const superiors = flat.filter(x => ['大名', '宿老', '家老', '部將', '侍大將'].includes(x.rank));
+  $('#map').hidden = true; $('#localMap').hidden = true;
+  $('#mapTitle').innerHTML = `家臣團組織 — 全勢力兵力 ${retainerTree.totalForces} ` +
+    '<button id="backMap2">回全國地圖</button>';
+  const el = $('#localMap'); el.hidden = false;
+  el.innerHTML =
+    (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+    '<div class="ret-tree">' + flat.map(x =>
+      `<div class="ret-node" style="margin-left:${Math.min(x.depth * 1.1, 3.3)}rem">
+         <span class="ret-rank rank-${x.rank}">${x.rank}</span>
+         <strong>${x.name}</strong><span class="ret-meta">${x.lineage}・兵力 ${x.forces}` +
+         `${x.children && x.children.length ? `・團總兵力 ${x.groupForces}` : ''}</span>` +
+         (x.rank !== '大名'
+           ? `<button class="ret-dismiss" data-dismiss="${x.id}" data-superior="${x.superiorId}">解除</button>` : '') +
+       '</div>').join('') +
+    (ronin.length ? '<h3>浪人</h3>' + ronin.map(x =>
+      `<div class="ret-node"><span class="ret-rank">${x.rank}</span><strong>${x.name}</strong>` +
+      `<span class="ret-meta">${x.lineage}</span></div>`).join('') : '') +
+    '</div>' +
+    '<form id="appointForm" class="ret-form"><h3>任命</h3>' +
+    '<label>家臣（直臣/浪人）<select id="apCandidate">' +
+      candidates.map(x => `<option value="${x.id}">${x.name}（${x.rank}・${x.lineage}）</option>`).join('') +
+    '</select></label>' +
+    '<label>直屬上司<select id="apSuperior">' +
+      superiors.map(x => `<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('') +
+    '</select></label>' +
+    '<label>職位<select id="apRank"></select></label>' +
+    '<button type="submit">任命</button>' +
+    '<p class="ret-meta">層級封閉：任命由直屬上司執行，大名不得直接干涉二級家臣團。忠誠評定待 0004、文字評語待 0011。</p></form>';
+  const rankSel = $('#apRank'), supSel = $('#apSuperior');
+  const fillRanks = () => {
+    const sup = superiors.find(x => x.id === supSel.value);
+    const ranks = Object.keys(retainerTree.appointRules[sup.rank] || {}).filter(k => !k.startsWith('_'));
+    rankSel.innerHTML = ranks.map(rk => `<option value="${rk}">${rk}（兵力 ${retainerTree.forceCap[rk]}）</option>`).join('');
+  };
+  supSel.onchange = fillRanks; fillRanks();
+  $('#appointForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await post('/api/retainers/appoint', {
+      actorId: supSel.value, superiorId: supSel.value,
+      retainerId: $('#apCandidate').value, newRank: rankSel.value });
+    if (r.tree) retainerTree = r.tree;
+    renderRetainerPanel(r.message);
+  };
+  document.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () =>
+    confirmDialog('解除任命', '解除後本人與其下屬回收為直臣，確定嗎？', async () => {
+      const r = await post('/api/retainers/dismiss',
+        { actorId: b.dataset.superior, retainerId: b.dataset.dismiss });
+      if (r.tree) retainerTree = r.tree;
+      renderRetainerPanel(r.message);
+    }));
+  $('#backMap2').onclick = async () => renderMap((await api('/api/game/state')).map);
+}
+
+// ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
+const MODULE_BUTTONS = [['intrigue', '封建權謀'], ['territory', '領國'], ['military', '戰爭軍備'], ['council', '評議'], ['intelligence', '情報']];
+function buildModuleMenu() {
+  const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
+  MODULE_BUTTONS.forEach(([name, label]) => {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = () => openModulePanel(name); box.appendChild(b);
+  });
+}
+async function openModulePanel(name, message) {
+  const r = await api(`/api/modules/${name}`);
+  if (!r.success) return showDialog('模組', `<p>${r.message}</p>`);
+  renderModulePanel(name, r.panel, message);
+}
+function renderModulePanel(name, panel, message) {
+  $('#map').hidden = true;
+  $('#mapTitle').innerHTML = `${panel.title} <button id="backMap3">回全國地圖</button>`;
+  const el = $('#localMap'); el.hidden = false;
+  el.innerHTML = (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+    '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
+    (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
+    panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
+      a.fields.map(f => f.options
+        ? `<label>${f.label}<select name="${f.name}">` +
+          f.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('') + '</select></label>'
+        : `<label>${f.label}<input name="${f.name}" ${f.type ? `type="${f.type}"` : ''} ${f.value != null ? `value="${f.value}"` : ''}></label>`).join('') +
+      '<button type="submit">執行</button></form>').join('');
+  el.querySelectorAll('.mod-form').forEach(form => form.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
+    const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
+    if (r.snapshot) renderHud(r.snapshot);
+    renderModulePanel(name, r.panel || panel, r.message);
+  });
+  $('#backMap3').onclick = async () => renderMap((await api('/api/game/state')).map);
+}
