@@ -23,23 +23,30 @@
 <!-- 遊戲畫面 -->
 <section id="gameScreen" hidden>
   <header id="hud"></header>
-  <div id="layout">
-    <aside id="politicsPanel">
-      <h2>政務</h2>
-      <div id="politicsMenu"></div>
-      <h2>模組</h2>
-      <div id="moduleMenu"></div>
-      <button id="endTurn">結束回合</button>
-      <div id="log"></div>
-    </aside>
-    <main id="mapArea">
-      <div id="mapTitle"></div>
-      <div id="map"></div>
-      <div id="localMap" hidden></div>
-    </main>
+  <div id="pages">
+    <section class="page" id="page-home">
+      <aside id="politicsPanel">
+        <button class="section-toggle" data-toggle="politicsMenu" aria-expanded="true">政務 ▾</button>
+        <div id="politicsMenu"></div>
+        <button class="section-toggle" data-toggle="moduleMenu" aria-expanded="true">家中 ▾</button>
+        <div id="moduleMenu"></div>
+        <button class="section-toggle" data-toggle="intelMenu" aria-expanded="true">情報 ▾</button>
+        <div id="intelMenu"></div>
+        <button class="section-toggle" data-toggle="settingsMenu" aria-expanded="true">設定 ▾</button>
+        <div id="settingsMenu"></div>
+        <button id="endTurn">結束回合</button>
+        <div id="log"></div>
+      </aside>
+      <main id="mapArea">
+        <div id="mapTitle"></div>
+        <div id="map"></div>
+        <div id="localMap" hidden></div>
+      </main>
+    </section>
+    <section class="page module-page" id="page-retainer"></section>
   </div>
+  <nav id="pageDots" aria-label="頁面"></nav>
   <!-- 常駐命令列 8 項（FR-CORE-003） -->
-  <div id="commandWrap"><button id="commandToggle" aria-expanded="false">命令列 ▸</button><footer id="commandBar" hidden></footer></div>
 </section>
 
 <!-- 面板 / 確認對話框 -->

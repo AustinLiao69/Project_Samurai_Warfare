@@ -123,7 +123,7 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
     message: '幕府情報：足利幕府名存實亡，將軍權威僅及畿內；幕府派家臣擁護將軍權威（派系細則 0010）。' }; },
   panel(g) { const i = ensure(g);
     const enemies = g.factions.filter(f => f.id !== g.playerFactionId);
-    return { title: '情報・忍者任務', lines: [
+    return { title: '情報戰・忍者任務', lines: [
       ...i.ninjas.map(n => `${n.name} Lv${n.level} 專精${n.specialization} ${n.available ? '待命' : '任務中'}${n.exposed ? '（身分暴露）' : ''}`),
       ...i.missions.map(m => `任務 ${m.type} 剩 ${m.turnsLeft} 回合（成功率 ${m.rate}%）`),
       ...Object.entries(i.intel).flatMap(([fid, v]) => v.reports.map(r => `情報：${r.text}`)),
@@ -136,12 +136,24 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
           { name: 'targetRetainerId', label: '目標家臣（刺探忠誠/離間/籠絡/暗殺）',
             options: [{ value: '', label: '（無）' }, ...g.retainers.filter(r => r.factionId !== g.playerFactionId)
               .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` }))] }] },
+        { id: 'probe_impression', label: '探查家臣印象（忍者刺探自家家臣忠誠）', fields: [
+          { name: 'ninjaId', label: '忍者', options: i.ninjas.map(n => ({ value: n.id, label: `${n.name} Lv${n.level}` })) },
+          { name: 'targetRetainerId', label: '自家家臣',
+            options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
+              .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
         { id: 'counter', label: '設置防諜網（耗金200）', fields: [] },
         { id: 'agency', label: '升級情報府（耗金500）', fields: [] },
         { id: 'hire', label: '雇用浪人忍者（耗金300，一次性）', fields: [] }],
       note: '刺探情報有假情報機率；任務需回合數，期間忍者不可再派遣。' }; },
   action(g, id, body) { const i = ensure(g); const f = g.factions.find(x => x.id === g.playerFactionId);
     if (id === 'dispatch') return dispatch(g, { ...body, targetRetainerId: body.targetRetainerId || null });
+    if (id === 'probe_impression') {
+      const ninja = i.ninjas.find(n => n.id === body.ninjaId);
+      if (!ninja) return fail('找不到忍者');
+      if (!ninja.available) return fail(`${ninja.name}任務中，不可探查`);
+      const r = intrigue.revealLoyalty(g, body.targetRetainerId, ninja.level);
+      return { success: r.success, implemented: true,
+        message: r.success ? `探查家臣印象：${r.message}` : r.message }; }
     if (id === 'counter') { if (f.gold < 200) return fail('金錢不足');
       f.gold -= 200; i.counterIntelLevel++; return { success: true, implemented: true,
         message: `防諜網強化，警戒等級 ${i.counterIntelLevel}` }; }

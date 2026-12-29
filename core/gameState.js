@@ -19,22 +19,18 @@ const DIPLOMACY_LABEL = { hostile: '敵對', alliance: '同盟', marriage: '婚�
 // 常駐命令列 8 項（FR-CORE-003）
 const COMMAND_BAR = [
   { id: 'load', label: '讀取存檔' }, { id: 'save', label: '儲存存檔' },
-  { id: 'main_menu', label: '回到主畫面' }, { id: 'faction_info', label: '勢力情報' },
-  { id: 'court_info', label: '朝廷情報' }, { id: 'shogunate_info', label: '幕府情報' },
-  { id: 'retainer_info', label: '武將情報' }, { id: 'map_switch', label: '地圖切換' },
+  { id: 'main_menu', label: '回到主畫面' }, { id: 'map_switch', label: '地圖切換' },
 ];
 
 // 政務主選單 9 項＋第二層子選單（FR-CORE-004/005）；target 為呼叫目標模組
 const POLITICS_MENU = [
   { id: 'assign_role', label: '任命官職', target: 'retainer', sub: [] },
   { id: 'govern_district', label: '治理郡城', target: 'territory', sub: [] },
-  { id: 'apply_law', label: '施行法令', target: 'core', sub: [] },
+  { id: 'apply_law', label: '施行法令', target: 'core', sub: ['樂市樂座', '關所廢止', '檢地', '刀狩令'] },
   { id: 'inspect_territory', label: '視察地方', target: 'core',
     sub: ['各郡城狀況'] }, // 點選郡城觸發事件，事件池待設計（OI-CORE-04）
   { id: 'hold_ceremony', label: '舉行典禮', target: 'core',
     sub: ['圍獵', '茶會', '慶賀', '接見使節'] },
-  { id: 'open_council', label: '評定會議', target: 'council',
-    sub: ['政務提案', '軍事計畫', '人事任免', '情報行動'] },
   { id: 'recruit_peasants', label: '召集農民兵', target: 'military',
     sub: ['選擇郡城'] },
   { id: 'manage_retainers', label: '家臣管理', target: 'retainer',

@@ -167,3 +167,51 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 .mod-lines{line-height:1.7;padding-left:1.2rem}.mod-form{margin-top:1rem}
 #moduleMenu button{min-height:44px;width:100%;margin:.2rem 0}
 #politicsMenu[hidden], #moduleMenu[hidden] { display: none !important; }
+
+/* ---- 左右滑動頁面：主頁面＋家臣團＋各軍務頁 ---- */
+#pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#pages::-webkit-scrollbar { display: none; }
+.page { flex: 0 0 100%; scroll-snap-align: start; min-width: 0; overflow-y: auto;
+  max-height: calc(100dvh - 7.5rem); }
+#page-home { display: flex; align-items: stretch; }
+.module-page { padding: 1rem; background: linear-gradient(180deg, #241a10, #17100a); }
+.page-title { letter-spacing: .2em; color: var(--kincha); }
+.back-home { margin-bottom: .8rem; }
+.section-toggle { width: 100%; text-align: left; letter-spacing: .3em; font-size: 1.05rem;
+  background: transparent; border: none; border-bottom: 1px solid var(--kincha); color: var(--kincha); }
+#pageDots { display: flex; gap: .35rem; overflow-x: auto; padding: .4rem .6rem; background: var(--sumi); }
+.page-dot { flex: none; font-size: .85rem; padding: .3em .7em; min-height: 36px; }
+.ret-toggle { min-height: 36px; padding: .2em .6em; margin-right: .4rem; }
+@media (max-width: 767px) { #page-home { flex-direction: column; } }
+
+/* ---- A 戰情室卷軸精修（frontend-design）----
+   地圖：和紙纖維＋等高線山形紋；勢力色塊＝插旗；頁面＝文書卷軸展開；
+   家臣卡：家紋色籤。動畫尊重 prefers-reduced-motion。 */
+#mapArea {
+  background:
+    repeating-radial-gradient(circle at 18% 22%, transparent 0 26px, rgba(101,74,32,.10) 26px 27px, transparent 27px 54px),
+    repeating-radial-gradient(circle at 82% 68%, transparent 0 30px, rgba(101,74,32,.09) 30px 31px, transparent 31px 60px),
+    repeating-linear-gradient(93deg, rgba(101,74,32,.035) 0 2px, transparent 2px 7px),
+    linear-gradient(90deg, var(--washi-deep) 0, transparent 26px, transparent calc(100% - 26px), var(--washi-deep) 100%),
+    radial-gradient(90% 80% at 50% 40%, #f0e0b4 0%, var(--washi) 65%, #dcc48d 100%);
+}
+.province { box-shadow: 0 6px 14px rgba(56,40,15,.45), inset 0 0 0 1px rgba(255,250,232,.25); }
+.province::after { content: ""; position: absolute; top: .5rem; right: .6rem; width: .9rem; height: .9rem;
+  border: 2px solid rgba(255,250,232,.85); border-radius: 50%; opacity: .8; }
+.module-page, #page-retainer {
+  background:
+    linear-gradient(90deg, rgba(176,141,87,.35) 0, transparent 22px, transparent calc(100% - 22px), rgba(176,141,87,.35) 100%),
+    linear-gradient(180deg, #2a1e11, #17100a);
+  animation: scroll-open .45s ease both; transform-origin: left center;
+}
+@keyframes scroll-open { from { opacity: .4; transform: scaleX(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .module-page, #page-retainer { animation: none; } }
+.ret-node { border-left: 6px solid var(--kincha); background: rgba(246,236,208,.92);
+  border-radius: 4px; padding: .55rem .7rem; margin-bottom: .45rem; color: var(--ink-on-paper); }
+.ret-rank { display: inline-block; padding: .12em .55em; border-radius: 3px; color: #fff7e8;
+  background: #4a3826; letter-spacing: .15em; margin-right: .45rem; }
+.rank-大名 { background: var(--shu); } .rank-宿老, .rank-家老 { background: #7a4a21; }
+.rank-部將, .rank-侍大將 { background: #33526b; } .rank-組頭, .rank-屬臣 { background: #4a5d3a; }
+.mod-lines li { background: rgba(246,236,208,.08); border-left: 4px solid var(--kincha);
+  padding: .45rem .7rem; margin-bottom: .4rem; list-style: none; }
+.mod-lines { padding-left: 0; }

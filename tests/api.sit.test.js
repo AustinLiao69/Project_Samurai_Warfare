@@ -54,10 +54,9 @@ test('API：新遊戲→地圖切換→結束回合（自動存檔）→存讀�
   assert.equal(r.snapshot.month, 6); // 讀回存檔的 6 月
 });
 
-test('API：政務委派評議已實作（0007）、子選項驗證', async () => {
-  let r = await post('/api/politics/open_council', { sub: '政務提案' });
-  assert.equal(r.result.implemented, true);
-  assert.match(r.result.message, /評議/);
+test('API：評定每月自動召開（模組面板）、子選項驗證', async () => {
+  let r = await fetch(base + '/api/modules/council').then(x => x.json());
+  assert.equal(r.success, true);
   const bad = await fetch(base + '/api/politics/hold_ceremony', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sub: '不存在' }) });
   assert.equal(bad.status, 400);
