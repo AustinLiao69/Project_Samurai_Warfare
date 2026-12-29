@@ -68,6 +68,7 @@ document.querySelectorAll('[data-menu]').forEach(btn => {
 
 // ---- 遊戲畫面 ----
 function enterGame(snapshot, map) {
+  $('#overlay').hidden = true;
   $('#mainMenu').hidden = true;
   $('#gameScreen').hidden = false;
   renderHud(snapshot); renderMap(map);
