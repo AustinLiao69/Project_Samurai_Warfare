@@ -70,7 +70,7 @@ class SaveSystem {
     this.checkSlot(slot);
     return path.join(this.saveDir, slot === AUTO_SLOT ? 'auto.json' : `slot_${slot}.json`);
   }
-  initNewGame() { return buildScenario(); }
+  initNewGame(factionId) { return buildScenario(factionId); }
 
   async saveGame(slot, gameData, name) {
     this.checkSlot(slot);
