@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildPages();
+  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -70,6 +70,11 @@ function enterGame(snapshot, map) {
   $('#mainMenu').hidden = true;
   $('#gameScreen').hidden = false;
   renderHud(snapshot); renderMap(map);
+  loadAllPages();
+}
+async function loadAllPages() {
+  openRetainerPanel();
+  for (const [name] of MODULE_BUTTONS) openModulePanel(name);
 }
 function renderHud(s) {
   $('#hud').innerHTML = `<span>${s.scenarioName}</span><span>${s.year}年${s.month}月</span>` +
@@ -243,6 +248,21 @@ function buildPages() {
     box.hidden = !box.hidden;
     b.textContent = b.textContent.replace(/[▾▸]/, box.hidden ? '▸' : '▾');
     b.setAttribute('aria-expanded', String(!box.hidden));
+  });
+}
+let pageScrollTimer = null;
+document.addEventListener('DOMContentLoaded', () => {});
+function watchPageScroll() {
+  const pages = $('#pages');
+  pages.addEventListener('scroll', () => {
+    clearTimeout(pageScrollTimer);
+    pageScrollTimer = setTimeout(() => {
+      const idx = Math.round(pages.scrollLeft / pages.clientWidth);
+      const ids = ['page-home', 'page-retainer', ...MODULE_BUTTONS.map(x => 'page-' + x[0])];
+      const id = ids[idx];
+      if (id === 'page-retainer') openRetainerPanel();
+      else if (id && id !== 'page-home') openModulePanel(id.replace('page-', ''));
+    }, 250);
   });
 }
 function goToPage(id) {
