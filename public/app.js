@@ -117,7 +117,7 @@ function renderLocal(local) {
 // 政務選單 9 項＋子選單
 function buildPolitics() {
   const box = $('#politicsMenu'); box.innerHTML = '';
-  politicsMenu.forEach(item => {
+  politicsMenu.filter(i => !['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
     const btn = document.createElement('button');
     btn.textContent = item.label;
     const subBox = document.createElement('div');
@@ -131,9 +131,13 @@ function buildPolitics() {
     btn.onclick = () => openPoliticsPage(item);
     box.append(btn, subBox);
   });
+  [['territory','領國'],['military','戰爭軍備']].forEach(([name,label]) => {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
+  });
 }
 const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
-  govern: 'territory', grant_fief: 'territory', levy: 'military', council: 'council' };
+  govern: 'territory', grant_territory: 'territory', levy: 'military', council: 'council' };
 function ensurePage(id, title) {
   let el = document.getElementById(id);
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
@@ -249,7 +253,7 @@ async function openSlots(mode, fromMainMenu) {
 
 function buildIntelMenu() {
   const box = $('#intelMenu'); if (!box) return; box.innerHTML = '';
-  [['情報戰', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); }],
+  [['忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); }],
    ['地圖', () => { const slot = document.getElementById('mapSlot'), m = document.getElementById('mapArea'); if (slot && m) { slot.appendChild(m); m.hidden = false; } goToPage('page-map'); }],
    ['勢力情報', () => runCommand('faction_info')],
    ['朝廷情報', () => runCommand('court_info')],
@@ -267,12 +271,6 @@ function buildPages() {
       `<h2 class="page-title">${label}</h2><p class="ret-meta">往左滑回主頁面，或點上方按鈕。</p>`;
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
     pages.appendChild(sec);
-  });
-  const dots = $('#pageDots');
-  ['主頁面', '家臣團', ...MODULE_BUTTONS.map(x => x[1])].forEach((label, i) => {
-    const d = document.createElement('button'); d.textContent = label; d.className = 'page-dot';
-    d.onclick = () => pages.scrollTo({ left: i * pages.clientWidth, behavior: 'smooth' });
-    dots.appendChild(d);
   });
   document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
     const box = document.getElementById(b.dataset.toggle);
@@ -387,10 +385,15 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['intrigue', '權謀'], ['territory', '領國'], ['military', '戰爭軍備'], ['intelligence', '情報'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const MODULE_BUTTONS = [['intrigue', '謀略'], ['territory', '領國'], ['military', '戰爭軍備'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const HOME_BUTTONS = [['intrigue', '謀略'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 function buildModuleMenu() {
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
-  MODULE_BUTTONS.forEach(([name, label]) => {
+  politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
+    const b = document.createElement('button'); b.textContent = item.label;
+    b.onclick = () => openPoliticsPage(item); box.appendChild(b);
+  });
+  HOME_BUTTONS.forEach(([name, label]) => {
     const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
   });

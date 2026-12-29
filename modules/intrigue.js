@@ -1,7 +1,7 @@
 'use strict';
-// 權謀模組（0004 v1.0 / SRS_0004 FR-INT-001~013）：忠誠唯一屬性、文字分級、
+// 謀略模組（0004 v1.0 / SRS_0004 FR-INT-001~013）：忠誠唯一屬性、文字分級、
 // 情報遮蔽（過期分級）、獎賞、叛亂觸發。派系行為細則屬 0010，忍者屬 0008。
-const LABEL = '權謀（0004）';
+const LABEL = '謀略（0004）';
 const LEVELS = [
   { min: 91, label: '臣服如山', desc: '眼神堅定，誓死追隨殿下。' },
   { min: 76, label: '忠心耿耿', desc: '神色恭敬，行事毫不遲疑。' },
@@ -75,7 +75,7 @@ function checkRebellion(g) { // FR-INT-012/013：連續3回合潛在叛徒觸發
 }
 module.exports = { label: LABEL, implemented: true, LEVELS, REWARDS, levelOf, displayLoyalty,
   applyLoyaltyDelta, applyBatchDeltas, revealLoyalty, reward, assess, checkRebellion, ensure,
-  panel(g) { return { title: '權謀・忠誠評定', lines: assess(g).map(a =>
+  panel(g) { return { title: '謀略・忠誠評定', lines: assess(g).map(a =>
       `${a.name}（${a.rank}）：${a.level} — ${a.description}${a.knownTurn ? `（第${a.knownTurn}回合探查）` : '（未探查，初始印象）'}`),
     actions: [{ id: 'reward', label: '獎賞家臣', fields: [
       { name: 'retainerId', label: '家臣', options: assess(g).map(a => ({ value: a.id, label: a.name })) },
