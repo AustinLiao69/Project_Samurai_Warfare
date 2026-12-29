@@ -25,7 +25,7 @@ function retainer(id, name, factionId, rank, lineage, loyalty, evalScores, super
     territoryIds: [], eval: evalScores };
 }
 
-function buildScenario() {
+function buildScenario(playerFactionId) {
   const factions = [
     { id: 'oda', name: '織田家', daimyoId: 'oda_nobunaga', color: '#b03a2e', crest: '織田木瓜',
       gold: 3000, militarySupply: 2000, diplomacy: { imagawa: 'hostile', saito: 'hostile' } },
@@ -108,7 +108,7 @@ function buildScenario() {
     currentTurn: 1,
     currentYear: 1560,
     currentMonth: 5,
-    playerFactionId: 'oda',
+    playerFactionId: ['oda','imagawa','saito'].includes(playerFactionId) ? playerFactionId : 'oda',
     factions,
     provinces,
     retainers,
