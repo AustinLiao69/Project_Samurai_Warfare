@@ -76,7 +76,7 @@ app.post('/api/map/exit-local', (req, res) => {
 
 // 政務選單（FR-CORE-004/005）：依 target 委派子系統，未實作明示
 const POLITICS_DISPATCH = {
-  assign_role: (sub, body) => retainer.assignRole(game.data, body.retainerId, body.role),
+  assign_role: (sub, body) => retainer.assignRole(game.data, body.retainerId, body.role, body),
   govern_district: (sub, body) => territory.governDistrict(game.data, body.districtId, body),
   apply_law: () => notImplemented('核心系統・施行法令', 'apply_law'),
   inspect_territory: () => notImplemented('核心系統・視察地方（事件池待設計 OI-CORE-04）', 'inspect_territory'),
@@ -96,6 +96,22 @@ app.post('/api/politics/:id', (req, res) => {
     return res.status(400).json({ success: false, message: `「${item.label}」沒有子選項「${sub}」` });
   }
   res.json({ label: item.label, sub, result: POLITICS_DISPATCH[item.id](sub, req.body || {}) });
+});
+
+// 家臣團組織樹與任免（0003 FR-RET-002~005；層級封閉由模組驗證）
+app.get('/api/retainers/tree', (req, res) => {
+  if (!requireGame(res)) return;
+  res.json({ success: true, ...retainer.tree(game.data) });
+});
+app.post('/api/retainers/appoint', (req, res) => {
+  if (!requireGame(res)) return;
+  const result = retainer.appoint(game.data, req.body || {});
+  res.status(result.success ? 200 : 400).json({ ...result, tree: retainer.tree(game.data) });
+});
+app.post('/api/retainers/dismiss', (req, res) => {
+  if (!requireGame(res)) return;
+  const result = retainer.dismiss(game.data, req.body || {});
+  res.status(result.success ? 200 : 400).json({ ...result, tree: retainer.tree(game.data) });
 });
 
 // 常駐命令列情報面板（FR-CORE-003）

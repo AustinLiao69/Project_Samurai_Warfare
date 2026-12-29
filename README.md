@@ -32,7 +32,7 @@
 design/  docs/  production/           # 框架配套文件
 index.js                              # Express 入口（port 5000）
 core/                                 # 核心系統：狀態機、存讀檔、初始劇本
-modules/                              # 子系統介面 stub（家臣團/領國/評議/戰爭軍備/情報）
+modules/                              # 子系統（家臣團 0003 已實作；領國/評議/戰爭軍備/情報 stub）
 public/                               # 前端（原生 HTML/CSS/JS）
 tests/                                # node --test 測試
 saves/                                # 本機 fallback 存檔 JSON（正式存檔在 Postgres）
