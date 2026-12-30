@@ -156,7 +156,7 @@ function ensurePage(id, title) {
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
   el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => goToPage('page-home');
+  const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => { const item = politicsMenu.find(i => 'politics-' + i.id === el.id); if (item) openPoliticsPage(item); else goToPage('page-home'); };
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
