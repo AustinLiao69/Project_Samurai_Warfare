@@ -184,7 +184,7 @@ app.get('/api/info/:kind', (req, res) => {
 const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel(g);
   return { ...p, title, lines: title === '領國治理' ? p.lines : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
   action: (g, id, body) => territory.action(g, id, body) });
-const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','grant','revoke']),
+const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
   territory_finance: territoryView('領國財政', ['set_tax']),
   territory_supply: territoryView('領國軍糧', ['buy_supply']),
   military, council, intelligence, postwar, faction, evaluation, work, diplomacy };
