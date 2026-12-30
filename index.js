@@ -173,7 +173,7 @@ app.get('/api/info/:kind', (req, res) => {
   if (!requireGame(res)) return;
   switch (req.params.kind) {
     case 'faction': return res.json({ title: '勢力情報', factions: intelligence.factionInfo(game.data) });
-    case 'retainers': return res.json({ title: '武將情報', retainers: retainer.getAll(game.data) });
+    case 'retainers': { const f=game.data.factions.find(x=>x.id===game.data.playerFactionId)||{}; return res.json({ title: '武將情報', retainers: retainer.getAll(game.data), courtTitles:f.courtTitles||[], shogunateTitles:f.shogunateTitles||[] }); }
     case 'court': return res.json({ title: '朝廷情報', result: intelligence.courtInfo(game.data) });
     case 'shogunate': return res.json({ title: '幕府情報', result: intelligence.shogunateInfo(game.data) });
     default: return res.status(404).json({ success: false, message: '找不到該情報' });
