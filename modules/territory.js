@@ -163,7 +163,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       if(!found) return fail('找不到郡');
       const dup=ownDistricts(g).find(({d})=>d.id!==body.districtId && d.daikanId===body.retainerId);
       if (dup) return fail(`該家臣已是${dup.d.name}代官，不能重複`);
-      found.d.daikanId=body.retainerId;
+      const rr=g.retainers.find(x=>x.id===body.retainerId); if(rr&&rr.rank==='大名') return fail('大名不能當代官'); if(found.d.daikanId===body.retainerId) return fail('該郡代官已是此人，不能重複任命'); found.d.daikanId=body.retainerId;
       const r=g.retainers.find(x=>x.id===body.retainerId);
       return {success:true,implemented:true,message:`任命${r?r.name:''}為${found.d.name}代官`} ; }
     if (['policy','project','lawsuit','market','temple','survey','daikan_review'].includes(id)) {
