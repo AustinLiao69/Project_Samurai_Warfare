@@ -2,9 +2,28 @@
 const $ = (s) => document.querySelector(s);
 let politicsMenu = [], commandBar = [];
 
+let loadingCount = 0;
+function showLoading() {
+  loadingCount++;
+  let el = document.getElementById('loading');
+  if (!el) { el = document.createElement('div'); el.id = 'loading';
+    el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<div class="loading-box"><div class="loading-spinner"></div><p>執行中…</p></div>';
+    document.body.appendChild(el); }
+  el.hidden = false; document.body.setAttribute('aria-busy', 'true');
+}
+function hideLoading() {
+  loadingCount = Math.max(0, loadingCount - 1);
+  if (loadingCount > 0) return;
+  const el = document.getElementById('loading'); if (el) el.hidden = true;
+  document.body.removeAttribute('aria-busy');
+}
 async function api(path, opts) {
-  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
-  return r.json();
+  showLoading();
+  try {
+    const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    return await r.json();
+  } finally { hideLoading(); }
 }
 const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
 
@@ -219,6 +238,31 @@ async function openPoliticsPage(item, sub) {
     body.querySelector('#polGo').onclick = async () => {
       const r = await post(`/api/politics/${item.id}`, { sub, territoryId: body.querySelector('#polTerr').value, retainerId: body.querySelector('#polRet').value });
       showDialog('結果',`<p>${(r.result||{}).message || '完成'}</p>`); loadAllPages();
+    };
+    return;
+  }
+  if (item.id === 'inspect_territory') {
+    const info = await api('/api/info/retainers');
+    const terr = await api('/api/modules/territory');
+    const tax = ((terr.panel || {}).actions || []).find(a => a.id === 'set_tax');
+    const opts = tax ? tax.fields.find(f => f.name === 'districtId').options : [];
+    body.innerHTML = `<label>郡 <select id="polTerr">${opts.map(o => `<option value="${o.value}">${o.label}</option>`).join('')}</select></label>` +
+      `<label>隨行家臣 <select id="polRet"><option value="">（無隨行）</option>${(info.retainers || []).filter(x => x.rank !== '大名').map(x => `<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
+      '<button class="action-link" id="polGo">開始視察</button>';
+    body.querySelector('#polGo').onclick = async () => {
+      const districtId = body.querySelector('#polTerr').value;
+      const companionId = body.querySelector('#polRet').value || undefined;
+      const r = await post('/api/politics/inspect_territory', { sub, districtId, companionId });
+      const res = r.result || {};
+      if (!res.needsChoice) return showDialog('結果', `<p>${res.message || '完成'}</p>`);
+      showDialog(`視察・${res.event.name}`,
+        `<p>${res.message}</p>` + res.choices.map(c => `<p><strong>${c.label}</strong>：${c.desc}</p>`).join(''),
+        res.choices.map(c => ({ label: c.label, onClick: async () => {
+          const r2 = await post('/api/politics/inspect_territory', { sub, districtId, companionId, choice: c.label });
+          const res2 = r2.result || {};
+          showDialog('視察結果', `<p>${res2.message || '完成'}</p>`);
+          loadAllPages();
+        } })));
     };
     return;
   }
@@ -551,7 +595,7 @@ async function openPerson(id) {
     (p.loyalty ? `<li>忠誠 ${p.loyalty}</li>` : '') +
     (p.evaluation ? `<li>評價 ${p.evaluation}</li>` : '') +
     (p.superiorName ? `<li>直屬上司 ${p.superiorName}</li>` : '') +
-    `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li><li>功績紀錄 ${(p.merits&&p.merits.length)?p.merits.join('、'):'無'}</li>` +
+    `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li><li>功績紀錄 ${(p.merits&&p.merits.length)?p.merits.join('、'):'無'}</li><li>成長紀錄 ${(p.growth&&p.growth.length)?p.growth.join('、'):'無'}</li>` +
     `<li>下屬 ${p.subordinates.length ? p.subordinates.map(x => x.name + '（' + x.rank + '）').join('、') : '無'}</li>` +
     '</ul>');
 }
