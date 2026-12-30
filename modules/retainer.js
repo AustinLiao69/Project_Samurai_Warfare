@@ -167,16 +167,17 @@ function tree(gameData) {
     totalForces: calculateAllForces(gameData), appointRules: APPOINT_RULES, forceCap: FORCE_CAP };
 }
 
+function merits(r){return r.merits||[]}
 module.exports = {
   label: LABEL, implemented: true, RANK, FORCE_CAP, APPOINT_RULES, LINEAGES,
   getRetainer, getAll, tree, appoint, dismiss, setForces,
   canAppoint: (g, s, r) => canAppoint(g, s, r).ok,
   groupTotalForces, calculateAllForces, maxGroupForces, isInSameChain,
-  assignRole(gameData, retainerId, role, opts) {
+  assignRole(gameData, retainerId, role, opts) { if(role==='解除奉行'){const r=getRetainer(gameData,retainerId); if(!r||!r.role) return fail(opts&&opts.sub==='官職'?'該家臣無官職':'該家臣無奉行職位'); const old=r.role; r.role=null; return ok(`解除${r.name}的${old}`);}
     if (!retainerId || !role) return ok('任命：請選擇家臣與職位', { tree: tree(gameData) });
     const r = getRetainer(gameData, retainerId);
     if (!r) return fail('找不到該家臣');
-    if (role !== '官職' && role !== '代官' && !['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].includes(role)) {
+    if (role === '官職') return fail('請選擇朝廷或幕府官職'); if (role !== '代官' && !['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].includes(role)) {
       const f = gameData.factions.find(x => x.id === r.factionId);
       const titles = [...(f.courtTitles||[]), ...(f.shogunateTitles||[])];
       if (!titles.includes(role)) return fail(`大名家沒有「${role}」官職，不能任命`);
@@ -184,7 +185,7 @@ module.exports = {
     const holder = gameData.retainers.find(x => x.id !== r.id && x.factionId === r.factionId && x.role === role);
     if (holder) return fail(`${role}已由${holder.name}擔任，不能重複任命`);
     if (r.rank === '大名') return fail('大名不能當奉行');
-    r.role = role;
+    r.role = role; r.title = role;
     return ok(`任命${r.name}為${role}`);
   },
   manageRetainers(gameData, action, params) {
