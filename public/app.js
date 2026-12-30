@@ -160,6 +160,7 @@ function ensurePage(id, title) {
   return el;
 }
 async function openPoliticsPage(item, sub) {
+  if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
   const el = ensurePage('politics-' + item.id, item.label);
   goToPage(el.id);
   const body = el.querySelector('.sub-body');
