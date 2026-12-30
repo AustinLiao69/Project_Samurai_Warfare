@@ -157,7 +157,7 @@ function ensurePage(id, title) {
   el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => goToPage('page-home');
-  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
@@ -168,7 +168,7 @@ function ensurePage(id, title) {
 }
 async function openPoliticsPage(item, sub) {
   if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
-  const el = ensurePage('politics-' + item.id, item.label);
+  const el = ensurePage('politics-' + item.id, item.label); const wb=el.querySelector('.wizard-back'); if(wb) wb.onclick=()=>openPoliticsPage(item);
   goToPage(el.id);
   const body = el.querySelector('.sub-body');
   if (item.sub.length && !sub) {
@@ -180,30 +180,31 @@ async function openPoliticsPage(item, sub) {
     const terr = await api('/api/modules/territory');
     const tax = ((terr.panel||{}).actions||[]).find(a => a.id === 'set_tax');
     const opts = tax ? tax.fields.find(f => f.name === 'districtId').options : [];
-    body.innerHTML = `<label>郡 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label><button class="action-link" id="polGo">召集農民兵</button><p class="ret-msg"></p>`;
+    body.innerHTML = `<label>郡 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label><button class="action-link" id="polGo">召集農民兵</button>`;
     body.querySelector('#polGo').onclick = async () => {
       const r = await post('/api/modules/military/recruit', { districtId: body.querySelector('#polTerr').value });
-      body.querySelector('.ret-msg').textContent = (r.result||r).message || '完成'; loadAllPages();
+      showDialog('結果',`<p>${(r.result||r).message || '完成'}</p>`); loadAllPages();
     };
     return;
   }
   if (item.id === 'assign_role') {
     const info = await api('/api/info/retainers');
-    const deptSel = sub === '奉行' ? `<label>奉行眾職位 <select id="polDept">${['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].map(x=>`<option>${x}</option>`).join('')}</select></label>` : '';
-    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>${deptSel}<button class="action-link" id="polGo">任命${sub}</button><p class="ret-msg"></p>`;
+    let distSel=''; if(sub==='官職'){const titles=[...(info.courtTitles||[]),...(info.shogunateTitles||[])]; distSel=titles.length?`<label>官職 <select id="polTitle">${titles.map(t=>`<option>${t}</option>`).join('')}</select></label>`:'<p>大名家沒有官職，不能任命</p>';} if(sub==='代官'){const terr=await api('/api/modules/territory'); const tax=((terr.panel||{}).actions||[]).find(a=>a.id==='set_tax'); const opts=tax?tax.fields.find(f=>f.name==='districtId').options:[]; distSel=`<label>郡 <select id="polDist">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label>`;} const deptSel = sub === '奉行' ? `<label>奉行眾職位 <select id="polDept">${['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].map(x=>`<option>${x}</option>`).join('')}</select></label>` : '';
+    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).filter(x=>x.rank!=='大名').map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>${deptSel}${distSel}<button class="action-link" id="polGo">任命${sub}</button><button class="action-link" id="polDismiss">解除${sub}</button>`;
+    body.querySelector('#polDismiss').onclick = async () => { const dist=body.querySelector('#polDist'); const r=dist?await post('/api/modules/territory/dismiss_daikan',{districtId:dist.value}):await post(`/api/politics/${item.id}`,{sub,retainerId:body.querySelector('#polRet').value,role:'解除奉行'}); showDialog('結果',`<p>${r.message||(r.result||{}).message||'完成'}</p>`); };
     body.querySelector('#polGo').onclick = async () => {
-      const dept = body.querySelector('#polDept'); const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: dept ? dept.value : sub });
-      body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
+      const dept = body.querySelector('#polDept'); const dist = body.querySelector('#polDist'); const r = dist ? await post('/api/modules/territory/assign_daikan', { districtId: dist.value, retainerId: body.querySelector('#polRet').value }) : await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: dept ? dept.value : (body.querySelector('#polTitle') ? body.querySelector('#polTitle').value : sub) });
+      showDialog('結果',`<p>${r.message || (r.result||{}).message || '完成'}</p>`); loadAllPages();
     };
     return;
   }
   if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
   if (item.id === 'manage_retainers' && sub !== '任免家臣') {
     const info = await api('/api/info/retainers');
-    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">執行${sub}</button><p class="ret-msg"></p>`;
+    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">執行${sub}</button>`;
     body.querySelector('#polGo').onclick = async () => {
       const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value });
-      body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
+      showDialog('結果',`<p>${(r.result||{}).message || '完成'}</p>`); loadAllPages();
     };
     return;
   }
@@ -214,18 +215,18 @@ async function openPoliticsPage(item, sub) {
     const opts = grant ? grant.fields.find(f => f.name === 'territoryId').options : [];
     body.innerHTML = `<label>封地 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label>` +
       `<label>受封者 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
-      '<button class="action-link" id="polGo">確認知行分配</button><p class="ret-msg"></p>';
+      '<button class="action-link" id="polGo">確認知行分配</button>';
     body.querySelector('#polGo').onclick = async () => {
       const r = await post(`/api/politics/${item.id}`, { sub, territoryId: body.querySelector('#polTerr').value, retainerId: body.querySelector('#polRet').value });
-      body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
+      showDialog('結果',`<p>${(r.result||{}).message || '完成'}</p>`); loadAllPages();
     };
     return;
   }
   body.innerHTML = '<p class="ret-meta">執行中…</p>';
   let r; try { r = await post(`/api/politics/${item.id}`, { sub }); }
-  catch (e) { body.innerHTML = '<p class="ret-msg">執行失敗，請重新整理再試</p>'; return; }
+  catch (e) { showDialog('結果','<p>執行失敗，請重新整理再試</p>'); return; }
   const res = r.result || {};
-  body.innerHTML = `<p class="ret-msg">${res.message || (res.success ? '完成' : '未完成')}</p>`;
+  showDialog('結果',`<p>${res.message || (res.success ? '完成' : '未完成')}</p>`);
   loadAllPages();
 }
 async function runPolitics(item, sub) {
@@ -397,7 +398,7 @@ function renderRetainerPanel(message) {
   el.innerHTML = '<div class="page-banner banner-retainer">家臣團</div><button class="back-home">← 回評定間</button>' +
     '';
   el.innerHTML +=
-    (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+    '' +
     '<div class="ret-tree">' + flat.map(x =>
       `<div class="ret-node" data-depth="${x.depth}" data-node="${x.id}" ${x.depth >= 2 ? 'hidden' : ''} style="margin-left:${Math.min(x.depth * 1.1, 3.3)}rem">` +
          (x.children && x.children.length ? `<button class="ret-toggle" data-toggle-node="${x.id}" aria-expanded="false">▸</button>` : '') + `
@@ -459,7 +460,7 @@ function renderRetainerPanel(message) {
       renderRetainerPanel(r.message);
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
@@ -507,7 +508,7 @@ async function openModulePanel(name, message) {
 }
 function renderModulePanel(name, panel, message) {
   const el = $('#page-' + name);
-  el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+  el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + '' +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3 class="form-toggle" style="cursor:pointer">${a.label} ▸</h3><div class="form-body" hidden>` +
@@ -527,10 +528,10 @@ function renderModulePanel(name, panel, message) {
     if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
-    renderModulePanel(name, r.panel || panel); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
+    renderModulePanel(name, r.panel || panel); goToPage(el.id); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
@@ -565,7 +566,7 @@ async function openDevOptions() {
     <p>新增家臣 <input id="dvName" placeholder="名字"> <button id="dvAdd">新增</button></p>
     <p>朝廷官職 <input id="dvCourt" placeholder="例 從六位下"> <button id="dvCourtGo">發放</button></p>
     <p>幕府官職 <input id="dvShog" placeholder="例 管領"> <button id="dvShogGo">發放</button></p>
-    <p class="ret-msg" id="dvMsg"></p>`);
+    `);
   const msg = async (act, body) => { const r = await post('/api/dev/'+act, body);
     document.querySelector('#dvMsg').textContent = r.message || '完成'; loadAllPages(); };
   document.querySelector('#dvRes').onclick = () => msg('resource', { gold:+dvGold.value, supply:+dvSupply.value, prestige:+dvPrestige.value });
