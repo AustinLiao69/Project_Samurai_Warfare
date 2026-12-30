@@ -18,8 +18,9 @@ function panel(g) {
     { id: 'alliance', label: '締結同盟（關係需60以上）', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
     { id: 'marriage', label: '婚姻同盟（關係需70以上）', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
     { id: 'truce', label: '停戰談判', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
-    { id: 'envoy', label: '派遣使者', fields: [
-      { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] }] };
+    { id: 'envoy', label: '派遣使者（魅力影響）', fields: [
+      { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) },
+      { name: 'envoyId', label: '使者', options: g.retainers.filter(r=>r.factionId===g.playerFactionId&&r.rank!=='大名').map(r=>({value:r.id,label:r.name})) }] }] };
 }
 function act(g, action, body) {
   const d = ensure(g); const fid = body && body.factionId;
@@ -37,7 +38,7 @@ function act(g, action, body) {
   if (action === 'marriage') { if (d.relations[fid] < 70) return { success:false, message:'關係不足70' };
     d.relations[fid]=100; return { success:true, message:'婚姻同盟成立' }; }
   if (action === 'truce') { d.relations[fid]=Math.max(d.relations[fid],50); return { success:true, message:'停戰成立' }; }
-  if (action === 'envoy') { d.relations[fid] = Math.min(100, d.relations[fid] + 5);
+  if (action === 'envoy') { const env=g.retainers.find(r=>r.id===body.envoyId); const bonus=env?Math.round(((env.eval||{}).charisma||50)/20):0; d.relations[fid] = Math.min(100, d.relations[fid] + 5 + bonus);
     return { success: true, message: '使者已派遣，關係小幅提升' }; }
   return { success: false, message: '未知外交操作' };
 }
