@@ -155,7 +155,7 @@ app.get('/api/retainers/:id/profile', (req, res) => {
   const pub = retainer.getAll(game.data).find(x => x.id === r.id) || { id: r.id, name: r.name, rank: r.rank, lineage: r.lineage };
   const works = game.data.work ? (game.data.work.assignments || []).filter(a => a.personId === r.id).map(a => a.task) : [];
   const subs = game.data.retainers.filter(x => x.superiorId === r.id).map(x => ({ id: x.id, name: x.name, rank: x.rank }));
-  res.json({ success: true, profile: { ...pub, factionId: r.factionId, works, subordinates: subs } });
+  res.json({ success: true, profile: { ...pub, factionId: r.factionId, works, subordinates: subs, merits: r.merits || [], growth: r.growth || [] } });
 });
 app.post('/api/retainers/appoint', (req, res) => {
   if (!requireGame(res)) return;

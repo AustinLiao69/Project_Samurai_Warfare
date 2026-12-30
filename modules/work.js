@@ -30,14 +30,14 @@ function loadOf(work, personId) { return work.assignments.filter(a => a.personId
 function loadLabel(n) { return n <= 2 ? '輕鬆' : n <= 4 ? '忙碌' : '過勞'; }
 function quality(data, personId) {
   const r = data.retainers.find(x => x.id === personId);
-  const ability = r ? Math.round((r.politics + r.intelligence + r.military + r.charisma) / 4) : 50;
+  const e=(r&&(r.eval||r.abilities))||{}; const ability = r ? Math.round(((e.politics||50)+(e.intelligence||50)+(e.military||50)+(e.charisma||50))/4) : 50;
   const load = loadOf(ensureWork(data), personId);
   return Math.max(10, Math.min(100, ability - Math.max(0, load - 2) * 10));
 }
 function panel(data) {
   const work = ensureWork(data);
   const lines = work.assignments.map(a =>
-    `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質 ${quality(data, a.personId)}）`);
+    `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質 ${quality(data, a.personId)}${loadOf(work,a.personId)>4?'，過勞警告':''}）`);
   const people = data.retainers.filter(r => r.factionId === data.playerFactionId)
     .map(r => ({ id: r.id, name: r.name }));
   people.push({ id: 'common_official', name: '大眾臉文官' });

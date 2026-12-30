@@ -77,9 +77,9 @@ module.exports = { label: LABEL, implemented: true, LEVELS, REWARDS, levelOf, di
   applyLoyaltyDelta, applyBatchDeltas, revealLoyalty, reward, assess, checkRebellion, ensure,
   panel(g) { return { title: '謀略・忠誠評定', lines: assess(g).map(a =>
       `${a.name}（${a.rank}）：${a.level} — ${a.description}${a.knownTurn ? `（第${a.knownTurn}回合探查）` : '（未探查，初始印象）'}`),
-    actions: [{ id: 'reward', label: '獎賞家臣', fields: [
+    actions: [{ id: 'sow', label: '離間', fields: [{name:'retainerId',label:'對象',options:g.retainers.filter(r=>r.factionId!==g.playerFactionId).map(r=>({value:r.id,label:r.name}))}] }, { id: 'rumor', label: '流言', fields: [{name:'retainerId',label:'對象',options:g.retainers.filter(r=>r.factionId!==g.playerFactionId).map(r=>({value:r.id,label:r.name}))}] }, { id: 'recruit', label: '招降', fields: [{name:'retainerId',label:'對象',options:g.retainers.filter(r=>r.factionId!==g.playerFactionId).map(r=>({value:r.id,label:r.name}))}] }, { id: 'reward', label: '獎賞家臣', fields: [
       { name: 'retainerId', label: '家臣', options: assess(g).map(a => ({ value: a.id, label: a.name })) },
       { name: 'rewardType', label: '獎賞', options: Object.keys(REWARDS).map(k => ({ value: k, label: `${k}（耗金${REWARDS[k].cost}）` })) }] }],
-    actions_extra:[{id:'sow',label:'離間',fields:[]},{id:'rumor',label:'流言',fields:[]}], note: '謀略：離間／流言。忠誠只顯示文字分級；未探查時為過期資訊，低忠誠須高階忍者（0008）揭露。' }; },
-  action(g, id, body) { if (id === 'reward') return reward(g, body.retainerId, body.rewardType); if(['sow','recruit','rumor'].includes(id)){const r=g.retainers.find(x=>x.id===body.retainerId); if(r){r.loyaltyValue=Math.max(0,(r.loyaltyValue||50)-5);} return {success:true,implemented:true,message:id+'執行完成，忠誠變化'};}
+     note: '謀略：離間／流言。忠誠只顯示文字分級；未探查時為過期資訊，低忠誠須高階忍者（0008）揭露。' }; },
+  action(g, id, body) { if (id === 'reward') return reward(g, body.retainerId, body.rewardType); if(['sow','recruit','rumor'].includes(id)){const r=g.retainers.find(x=>x.id===body.retainerId); if(r){r.loyaltyValue=Math.max(0,(r.loyaltyValue||50)-5);} return {success:true,implemented:true,message:({sow:'離間',rumor:'流言',recruit:'招降'}[id]||id)+'執行完成，忠誠變化'};}
     return { success: false, implemented: true, message: '未知操作' }; } };

@@ -1,5 +1,6 @@
 'use strict';
 // 外交：取次負責，勢力關係與談判
+const evaluation = require('./evaluation');
 function ensure(g) {
   if (!g.diplomacy) g.diplomacy = { relations: {} };
   for (const f of g.factions) if (f.id !== g.playerFactionId && g.diplomacy.relations[f.id] == null)
@@ -18,8 +19,9 @@ function panel(g) {
     { id: 'alliance', label: '締結同盟（關係需60以上）', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
     { id: 'marriage', label: '婚姻同盟（關係需70以上）', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
     { id: 'truce', label: '停戰談判', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
-    { id: 'envoy', label: '派遣使者', fields: [
-      { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] }] };
+    { id: 'envoy', label: '派遣使者（魅力影響）', fields: [
+      { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) },
+      { name: 'envoyId', label: '使者', options: g.retainers.filter(r=>r.factionId===g.playerFactionId&&r.rank!=='大名').map(r=>({value:r.id,label:r.name})) }] }] };
 }
 function act(g, action, body) {
   const d = ensure(g); const fid = body && body.factionId;
@@ -37,8 +39,7 @@ function act(g, action, body) {
   if (action === 'marriage') { if (d.relations[fid] < 70) return { success:false, message:'關係不足70' };
     d.relations[fid]=100; return { success:true, message:'婚姻同盟成立' }; }
   if (action === 'truce') { d.relations[fid]=Math.max(d.relations[fid],50); return { success:true, message:'停戰成立' }; }
-  if (action === 'envoy') { d.relations[fid] = Math.min(100, d.relations[fid] + 5);
-    return { success: true, message: '使者已派遣，關係小幅提升' }; }
+  if (action === 'envoy') { const env=g.retainers.find(r=>r.id===body.envoyId&&r.factionId===g.playerFactionId&&r.rank!=='大名'); if(!env) return {success:false,message:'請選擇自家使者（大名不可）'}; const charisma=(env.eval||{}).charisma||50; const bonus=Math.round(charisma/20); const before=d.relations[fid]; d.relations[fid]=Math.min(100,before+5+bonus); evaluation.recordAction(g,env.id,'charisma',true); const target=g.factions.find(f=>f.id===fid); return {success:true,bonus,message:`派遣使者${env.name}（魅力加成+${bonus}）前往${target?target.name:''}，關係${before}→${d.relations[fid]}`}; }
   return { success: false, message: '未知外交操作' };
 }
 module.exports = { panel, act, action: act, ensure };
