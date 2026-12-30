@@ -167,6 +167,28 @@ async function openPoliticsPage(item, sub) {
     body.querySelectorAll('button').forEach((b, i) => b.onclick = () => openPoliticsPage(item, item.sub[i]));
     return;
   }
+  if (item.id === 'assign_role') {
+    const info = await api('/api/info/retainers');
+    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">任命${sub}</button><p class="ret-msg"></p>`;
+    body.querySelector('#polGo').onclick = async () => {
+      const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: sub });
+      body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
+    };
+    return;
+  }
+  if (item.id === 'govern_district') {
+    const terr = await api('/api/modules/territory');
+    const tax = ((terr.panel||{}).actions||[]).find(a => a.id === 'set_tax');
+    const opts = tax ? tax.fields.find(f => f.name === 'districtId').options : [];
+    body.innerHTML = `<label>郡 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label>` +
+      '<label>年貢率 <input id="polRate" type="number" step="0.05" min="0.1" max="0.5" value="0.3"></label>' +
+      '<button class="action-link" id="polGo">設定年貢率</button><p class="ret-msg"></p>';
+    body.querySelector('#polGo').onclick = async () => {
+      const r = await post('/api/modules/territory/set_tax', { districtId: body.querySelector('#polTerr').value, rate: Number(body.querySelector('#polRate').value) });
+      body.querySelector('.ret-msg').textContent = (r.result||r).message || '完成'; loadAllPages();
+    };
+    return;
+  }
   if (item.id === 'manage_retainers' && sub !== '任免家臣') {
     const info = await api('/api/info/retainers');
     body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">執行${sub}</button><p class="ret-msg"></p>`;
