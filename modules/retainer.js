@@ -183,6 +183,7 @@ module.exports = {
     }
     const holder = gameData.retainers.find(x => x.id !== r.id && x.factionId === r.factionId && x.role === role);
     if (holder) return fail(`${role}已由${holder.name}擔任，不能重複任命`);
+    if (r.rank === '大名') return fail('大名不能當奉行');
     r.role = role;
     return ok(`任命${r.name}為${role}`);
   },
