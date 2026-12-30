@@ -64,6 +64,37 @@ class GameState {
         delete r.abilities;
       }
     }
+    // 0014 舊存檔預設值遷移：根陣列、勢力、郡、家臣缺欄位補預設（第八節規則2）
+    if (gameData.schemaVersion == null) gameData.schemaVersion = 1;
+    for (const k of ['titles','customRetainers','pendingPostWar','roninPool','events'])
+      if (!Array.isArray(gameData[k])) gameData[k] = [];
+    if (!gameData.gameFlags || typeof gameData.gameFlags !== 'object') gameData.gameFlags = {};
+    for (const f of gameData.factions || []) {
+      if (f.gold == null) f.gold = 0;
+      if (f.militarySupply == null) f.militarySupply = 0;
+      if (!Array.isArray(f.courtTitles)) f.courtTitles = [];
+      if (!Array.isArray(f.shogunateTitles)) f.shogunateTitles = [];
+      delete f.daimyoName; // 無寫入點欄位移除，面板由 daimyoId 衍生（0014）
+    }
+    for (const p of gameData.provinces || []) for (const c of p.castles || [])
+      for (const d of c.districts || []) {
+        if (!Array.isArray(d.facilities)) d.facilities = [];
+        if (d.taxRate == null) d.taxRate = 0.3;
+        if (d.loyalty == null) d.loyalty = 50;
+        if (d.output == null) d.output = 0;
+        if (d.garrison == null) d.garrison = 0;
+        if (d.rebellionRisk == null) d.rebellionRisk = 0;
+        if (d.daikanId === undefined) d.daikanId = null;
+        if (d.holderId === undefined) d.holderId = null;
+      }
+    for (const r of gameData.retainers || []) {
+      if (!Array.isArray(r.merits)) r.merits = [];
+      if (!Array.isArray(r.growth)) r.growth = [];
+      if (!Array.isArray(r.territoryIds)) r.territoryIds = [];
+      if (!r.eval) r.eval = { military: 50, strategy: 50, politics: 50, charisma: 50 };
+      if (r.loyaltyValue == null) r.loyaltyValue = 50;
+      if (r.currentForces == null) r.currentForces = 0;
+    }
     require('../modules/diplomacy').ensure(gameData);
     require('../modules/military').ensure(gameData);
     this.data = gameData;
