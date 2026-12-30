@@ -76,7 +76,8 @@ function resolveMission(g, m) {
         text: `${faction ? faction.name : ''} ${INTEL_LAYERS[cur.layer - 1]}：` +
           (cur.layer === 1 ? `金 ${faction.gold}、軍糧 ${faction.militarySupply}` :
            cur.layer === 2 ? g.retainers.filter(r => r.factionId === m.targetFactionId).map(r => r.name).join('、') :
-           armies.map(a => `${a.troops}人於${a.provinceId}`).join('、') || '無軍勢動向') };
+           armies.map(a => { const prov = g.provinces.find(x => x.id === a.provinceId);
+             return `${military.unitDisplayName(g, a)} ${a.troops}人${prov ? '於' + prov.name : ''}`; }).join('、') || '無軍勢動向') };
       const prev = cur.reports[cur.reports.length - 1];
       if (prev && prev.layer === report.layer && prev.text !== report.text) report.suspect = true;
       cur.reports.push(report); i.intel[m.targetFactionId] = cur;
