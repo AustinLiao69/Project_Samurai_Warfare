@@ -103,10 +103,18 @@ function revokeTerritory(g, territoryId) { // FR-TER-013
   intrigue.applyLoyaltyDelta(g, holder, -20, '撤回知行');
   return { success: true, implemented: true, message: `撤回${target.name}知行，持有者忠誠下降` };
 }
+function financeLines(g) { const own = ownDistricts(g);
+  if (!own.length) return ['尚無自家郡，無年貢可顯示'];
+  let gold = 0, supply = 0;
+  const rows = own.map(({ d, c }) => { const out = districtOutput(d);
+    const amt = Math.floor(out * d.taxRate);
+    if (d.type === '軍事') supply += amt; else gold += amt;
+    return `${c.name}・${d.name}（${d.type}郡）年貢率 ${Math.round(d.taxRate * 100)}%、產出 ${out}、預估月收 ${d.type === '軍事' ? '軍糧' : '金'} ${amt}`; });
+  return [`各郡年貢率（共 ${own.length} 郡）預估月收：金 ${gold}、軍糧 ${supply}`, ...rows]; }
 function ownDistricts(g) { const out = []; eachDistrict(g, (d, c, p) => {
   if (p.factionId === g.playerFactionId) out.push({ d: ensureDistrict(d), c, p }); }); return out; }
 module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, districtOutput,
-  setTaxRate, upgradeFacility, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict,
+  setTaxRate, upgradeFacility, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict, financeLines,
   governDistrict(g, districtId, params) { params = params || {};
     if (params.action === 'set_tax') return setTaxRate(g, districtId, params.rate);
     if (params.action === 'upgrade') return upgradeFacility(g, districtId, params.category);
