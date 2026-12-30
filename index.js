@@ -15,6 +15,7 @@ const intrigue = require('./modules/intrigue');
 const postwar = require('./modules/postwar');
 const faction = require('./modules/faction');
 const evaluation = require('./modules/evaluation');
+const work = require('./modules/work');
 
 const app = express();
 app.use(express.json());
@@ -145,7 +146,7 @@ app.get('/api/info/:kind', (req, res) => {
 });
 
 // 模組面板（0004 起逐模組加入）：GET 回標題/內容行/操作表單，POST 執行操作
-const MODULES = { intrigue, territory, military, council, intelligence, postwar, faction, evaluation };
+const MODULES = { intrigue, territory, military, council, intelligence, postwar, faction, evaluation, work };
 app.get('/api/modules/:name', (req, res) => {
   if (!requireGame(res)) return;
   const m = MODULES[req.params.name];

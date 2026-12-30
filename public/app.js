@@ -395,8 +395,8 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
-const HOME_BUTTONS = [['intrigue', '謀略'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 function buildModuleMenu() {
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
   politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
