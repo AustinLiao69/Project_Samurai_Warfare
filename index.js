@@ -99,8 +99,8 @@ const POLITICS_DISPATCH = {
   assign_role: (sub, body) => retainer.assignRole(game.data, body.retainerId, body.role, body),
   govern_district: (sub, body) => territory.governDistrict(game.data, body.districtId, body),
   apply_law: (sub, body) => politics.applyLaw(game.data, body.law || sub),
-  inspect_territory: (sub, body) => politics.inspect(game.data, body.districtId),
-  hold_ceremony: (sub) => politics.ceremony(game.data, sub),
+  inspect_territory: (sub, body) => politics.inspect(game.data, body.districtId, body),
+  hold_ceremony: (sub, body) => politics.ceremony(game.data, body.kind || sub, body),
   open_council: (sub) => council.openCouncil(game.data, sub),
   recruit_peasants: (sub, body) => body.districtId ? military.recruitPeasants(game.data, body.districtId) : { success: true, implemented: true, message: '召集農民兵：請於戰爭軍備面板選擇郡城' },
   manage_retainers: (sub, body) => retainer.manageRetainers(game.data, sub, body),
@@ -155,7 +155,7 @@ app.get('/api/retainers/:id/profile', (req, res) => {
   const pub = retainer.getAll(game.data).find(x => x.id === r.id) || { id: r.id, name: r.name, rank: r.rank, lineage: r.lineage };
   const works = game.data.work ? (game.data.work.assignments || []).filter(a => a.personId === r.id).map(a => a.task) : [];
   const subs = game.data.retainers.filter(x => x.superiorId === r.id).map(x => ({ id: x.id, name: x.name, rank: x.rank }));
-  res.json({ success: true, profile: { ...pub, factionId: r.factionId, works, subordinates: subs } });
+  res.json({ success: true, profile: { ...pub, factionId: r.factionId, works, subordinates: subs, merits: r.merits || [], growth: r.growth || [] } });
 });
 app.post('/api/retainers/appoint', (req, res) => {
   if (!requireGame(res)) return;
@@ -186,7 +186,7 @@ const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel
   action: (g, id, body) => territory.action(g, id, body) });
 const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
   territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
-  territory_supply: territoryView('領國軍糧', ['buy_supply']),
+  territory_supply: territoryView('領國軍糧', ['buy_supply','transport','requisition']),
   military, council, intelligence, postwar, faction, evaluation, work, diplomacy };
 app.get('/api/modules/:name', (req, res) => {
   if (!requireGame(res)) return;
