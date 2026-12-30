@@ -12,6 +12,8 @@ const LAWS = {
       ownRetainers(g).forEach(r => intrigue.applyLoyaltyDelta(g, r.id, 2, '檢地')); } },
   '刀狩令': { cost: 250, desc: '收繳民間兵器，軍事郡駐兵+50、民心-8',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '軍事') d.garrison += 50; d.loyalty = clamp(d.loyalty - 8); }); } },
+  '撰錢令': { cost: 150, desc: '禁用惡錢，商業產能+5', apply(g){ownDistricts(g).forEach(d=>{if(d.type==='商業')d.output+=5;});} },
+  '分國法': { cost: 350, desc: '制定分國法，民心+5', apply(g){ownDistricts(g).forEach(d=>{d.loyalty=clamp(d.loyalty+5);});} },
 };
 const CEREMONIES = {
   '圍獵': { cost: 150, desc: '與家臣圍獵，全家臣忠誠+2', loyalty: 2 },
