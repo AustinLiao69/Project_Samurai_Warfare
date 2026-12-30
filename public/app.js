@@ -168,7 +168,7 @@ function ensurePage(id, title) {
 }
 async function openPoliticsPage(item, sub) {
   if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
-  const el = ensurePage('politics-' + item.id, item.label);
+  const el = ensurePage('politics-' + item.id, item.label); const wb=el.querySelector('.wizard-back'); if(wb) wb.onclick=()=>openPoliticsPage(item);
   goToPage(el.id);
   const body = el.querySelector('.sub-body');
   if (item.sub.length && !sub) {
