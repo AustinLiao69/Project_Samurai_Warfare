@@ -176,6 +176,8 @@ module.exports = {
     if (!retainerId || !role) return ok('任命：請選擇家臣與職位', { tree: tree(gameData) });
     const r = getRetainer(gameData, retainerId);
     if (!r) return fail('找不到該家臣');
+    const holder = gameData.retainers.find(x => x.id !== r.id && x.factionId === r.factionId && x.role === role);
+    if (holder) return fail(`${role}已由${holder.name}擔任，不能重複任命`);
     r.role = role;
     return ok(`任命${r.name}為${role}`);
   },

@@ -180,9 +180,10 @@ async function openPoliticsPage(item, sub) {
   }
   if (item.id === 'assign_role') {
     const info = await api('/api/info/retainers');
-    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">任命${sub}</button><p class="ret-msg"></p>`;
+    const deptSel = sub === '奉行' ? `<label>奉行眾職位 <select id="polDept">${['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].map(x=>`<option>${x}</option>`).join('')}</select></label>` : '';
+    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>${deptSel}<button class="action-link" id="polGo">任命${sub}</button><p class="ret-msg"></p>`;
     body.querySelector('#polGo').onclick = async () => {
-      const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: sub });
+      const dept = body.querySelector('#polDept'); const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: dept ? dept.value : sub });
       body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
     };
     return;
