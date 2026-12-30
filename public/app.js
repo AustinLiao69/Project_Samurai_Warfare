@@ -157,6 +157,11 @@ function ensurePage(id, title) {
   el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
+    const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
+    el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
+    const f = el.querySelector('.mod-form'); if (f) f.scrollIntoView({behavior:'smooth'});
+    showDialog(m[1], '<p>已選定此郡，往下選治理指令執行。</p>'); }; });
   return el;
 }
 async function openPoliticsPage(item, sub) {
@@ -453,6 +458,11 @@ function renderRetainerPanel(message) {
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
+    const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
+    el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
+    const f = el.querySelector('.mod-form'); if (f) f.scrollIntoView({behavior:'smooth'});
+    showDialog(m[1], '<p>已選定此郡，往下選治理指令執行。</p>'); }; });
   el.querySelectorAll('[data-person]').forEach(b => b.onclick = () => openPerson(b.dataset.person));
   el.querySelectorAll('[data-toggle-node]').forEach(b => b.onclick = () => {
     const open = b.getAttribute('aria-expanded') === 'true';
@@ -514,10 +524,15 @@ function renderModulePanel(name, panel, message) {
     if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
-    renderModulePanel(name, r.panel || panel, r.message);
+    renderModulePanel(name, r.panel || panel); if (r.message) showDialog('結果', `<p>${r.message}</p>`);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
+    const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
+    el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
+    const f = el.querySelector('.mod-form'); if (f) f.scrollIntoView({behavior:'smooth'});
+    showDialog(m[1], '<p>已選定此郡，往下選治理指令執行。</p>'); }; });
 }
 
 async function openPerson(id) {
