@@ -415,8 +415,8 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
-const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '戰後處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
+const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
+const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
     { const b = document.createElement('button'); b.textContent = '家臣團';
@@ -425,7 +425,7 @@ function buildModuleMenu() {
       const b = document.createElement('button'); b.textContent = item.label;
       b.onclick = () => openPoliticsPage(item); karo.appendChild(b);
     });
-    { const b = document.createElement('button'); b.textContent = '戰後處置';
+    { const b = document.createElement('button'); b.textContent = '處置';
       b.onclick = () => { goToPage('page-postwar'); openModulePanel('postwar'); }; karo.appendChild(b); }
     { const b = document.createElement('button'); b.textContent = '工作分配';
       b.onclick = () => { goToPage('page-work'); openModulePanel('work'); }; karo.appendChild(b); }

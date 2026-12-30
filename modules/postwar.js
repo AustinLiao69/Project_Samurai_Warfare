@@ -1,8 +1,8 @@
 'use strict';
-// 戰後處置模組（0009 v3.0 / SRS_0009 FR-PWS-001~006）：領地處置、家臣團處理、
+// 處置模組（0009 v3.0 / SRS_0009 FR-PWS-001~006）：領地處置、家臣團處理、
 // 不滿度、收編忠誠公式、統治衝擊恢復。
 const intrigue = require('./intrigue');
-const LABEL = '戰後處置（0009）';
+const LABEL = '處置（0009）';
 const fail = m => ({ success: false, implemented: true, message: m });
 const REWARD_BONUS = { '封地': 15, '加官': 10, '金錢': 5, '寶物': 8 };
 function pending(g) { g.pendingPostWar = g.pendingPostWar || []; return g.pendingPostWar; }
@@ -103,7 +103,7 @@ function recovery(g) { // FR-PWS-006 統治衝擊恢復
 module.exports = { label: LABEL, implemented: true, REWARD_BONUS, initialLoyalty,
   dissatisfaction, decideTerritory, decideCorps, grantReward, recovery, pending,
   panel(g) { const list = pending(g);
-    return { title: '戰後處置', lines: list.length
+    return { title: '處置', lines: list.length
       ? list.map(p => `${p.id}：佔領${(g.provinces.find(x => x.id === p.provinceId) || {}).name}（原屬 ${p.fromFactionId}）${p.step === 2 ? '，待家臣團處理' : '，待領地處置'}`)
       : ['目前無待處置的佔領領地（攻佔敵郡/城後出現）。'],
       actions: [

@@ -92,14 +92,14 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
   const record = { turn: g.currentTurn, unitId, targetType, targetId, mode: mode || 'field',
     captured, result, layers };
   m.battles.push(record);
-  if (captured) { // 佔領 → 待戰後處置（0009），先記錄不直接改領地歸屬細則
+  if (captured) { // 佔領 → 待處置（0009），先記錄不直接改領地歸屬細則
     g.pendingPostWar = g.pendingPostWar || [];
     g.pendingPostWar.push({ id: `pw_${g.pendingPostWar.length + 1}`, provinceId: province.id,
       castleId: castle.id, districtId: district ? district.id : null,
       fromFactionId: province.factionId, attackerCommanderId: cmd.id,
       attackerTroops: unit.troops, totalAttackerTroops: unit.troops, turn: g.currentTurn });
     province.factionId = g.playerFactionId; province.holderId = player(g).daimyoId;
-    result += '；已佔領，待戰後處置（0009）';
+    result += '；已佔領，待處置（0009）';
   }
   return { success: true, implemented: true, captured, layers, message: result };
 }
@@ -147,7 +147,7 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
           { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.id} ${u.kind}${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
-      note: '戰棋地圖、地形、特殊攻城兵未實作；佔領後待戰後處置（0009）。' }; },
+      note: '戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
   action(g, id, body) {
     if (id === 'recruit') return recruitPeasants(g, body.districtId);
     if (id === 'deploy') return deploy(g, body);
