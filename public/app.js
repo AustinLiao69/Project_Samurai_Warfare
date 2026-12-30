@@ -346,13 +346,13 @@ function renderRetainerPanel(message) {
       `<div class="ret-node" data-depth="${x.depth}" data-node="${x.id}" ${x.depth >= 2 ? 'hidden' : ''} style="margin-left:${Math.min(x.depth * 1.1, 3.3)}rem">` +
          (x.children && x.children.length ? `<button class="ret-toggle" data-toggle-node="${x.id}" aria-expanded="false">▸</button>` : '') + `
          <span class="ret-rank rank-${x.rank}">${x.rank}</span>
-         <strong>${x.name}</strong><span class="ret-meta">${x.lineage}・兵力 ${x.forces}` +
+         <button class="person-name" data-person="${x.id}">${x.name}</button><span class="ret-meta">${x.lineage}・兵力 ${x.forces}` +
          `${x.children && x.children.length ? `・團總兵力 ${x.groupForces}` : ''}</span>` +
          (!['大名','直臣'].includes(x.rank)
            ? `<button class="ret-dismiss" data-dismiss="${x.id}" data-superior="${x.superiorId}">解除</button>` : '') +
        '</div>').join('') +
     (ronin.length ? '<h3>浪人</h3>' + ronin.map(x =>
-      `<div class="ret-node"><span class="ret-rank">${x.rank}</span><strong>${x.name}</strong>` +
+      `<div class="ret-node"><span class="ret-rank">${x.rank}</span><button class="person-name" data-person="${x.id}">${x.name}</button>` +
       `<span class="ret-meta">${x.lineage}</span></div>`).join('') : '') +
     '</div>' +
     '<form id="foundForm" class="ret-form"><h3>成立家臣團（限家老級以上）</h3>' +
@@ -403,6 +403,7 @@ function renderRetainerPanel(message) {
       renderRetainerPanel(r.message);
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  el.querySelectorAll('[data-person]').forEach(b => b.onclick = () => openPerson(b.dataset.person));
   el.querySelectorAll('[data-toggle-node]').forEach(b => b.onclick = () => {
     const open = b.getAttribute('aria-expanded') === 'true';
     b.setAttribute('aria-expanded', String(!open)); b.textContent = open ? '▸' : '▾';
@@ -460,4 +461,22 @@ function renderModulePanel(name, panel, message) {
     renderModulePanel(name, r.panel || panel, r.message);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+}
+
+async function openPerson(id) {
+  const r = await api('/api/retainers/' + id + '/profile');
+  if (!r.success) return showDialog('武將個人總覽', `<p>${r.message}</p>`);
+  const p = r.profile, el = $('#page-person');
+  el.innerHTML = `<div class="page-banner banner-retainer">${p.name}</div><button class="back-home">← 回主頁面</button>` +
+    '<ul class="mod-lines">' +
+    `<li>階級 ${p.rank}・系譜 ${p.lineage || ''}</li>` +
+    (p.forces != null ? `<li>兵力 ${p.forces}・團總兵力 ${p.groupForces}</li>` : '') +
+    (p.loyalty ? `<li>忠誠 ${p.loyalty}</li>` : '') +
+    (p.evaluation ? `<li>評價 ${p.evaluation}</li>` : '') +
+    (p.superiorName ? `<li>直屬上司 ${p.superiorName}</li>` : '') +
+    `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li>` +
+    `<li>下屬 ${p.subordinates.length ? p.subordinates.map(x => x.name + '（' + x.rank + '）').join('、') : '無'}</li>` +
+    '</ul>';
+  el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  goToPage('page-person');
 }
