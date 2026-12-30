@@ -225,7 +225,8 @@ async function openPoliticsPage(item, sub) {
     return;
   }
   body.innerHTML = '<p class="ret-meta">執行中…</p>';
-  const r = await post(`/api/politics/${item.id}`, { sub });
+  let r; try { r = await post(`/api/politics/${item.id}`, { sub }); }
+  catch (e) { body.innerHTML = '<p class="ret-msg">執行失敗，請重新整理再試</p>'; return; }
   const res = r.result || {};
   body.innerHTML = `<p class="ret-msg">${res.message || (res.success ? '完成' : '未完成')}</p>`;
   loadAllPages();
