@@ -167,6 +167,17 @@ async function openPoliticsPage(item, sub) {
     body.querySelectorAll('button').forEach((b, i) => b.onclick = () => openPoliticsPage(item, item.sub[i]));
     return;
   }
+  if (item.id === 'recruit_peasants') {
+    const terr = await api('/api/modules/territory');
+    const tax = ((terr.panel||{}).actions||[]).find(a => a.id === 'set_tax');
+    const opts = tax ? tax.fields.find(f => f.name === 'districtId').options : [];
+    body.innerHTML = `<label>郡 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label><button class="action-link" id="polGo">召集農民兵</button><p class="ret-msg"></p>`;
+    body.querySelector('#polGo').onclick = async () => {
+      const r = await post('/api/modules/military/recruit', { districtId: body.querySelector('#polTerr').value });
+      body.querySelector('.ret-msg').textContent = (r.result||r).message || '完成'; loadAllPages();
+    };
+    return;
+  }
   if (item.id === 'assign_role') {
     const info = await api('/api/info/retainers');
     body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">任命${sub}</button><p class="ret-msg"></p>`;
