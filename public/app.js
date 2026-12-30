@@ -339,7 +339,7 @@ function renderRetainerPanel(message) {
   const superiors = flat.filter(x => ['大名', '宿老', '家老', '部將', '侍大將'].includes(x.rank));
   const el = $('#page-retainer');
   el.innerHTML = '<div class="page-banner banner-retainer">家臣團</div><button class="back-home">← 回主頁面</button>' +
-    `<h2 class="page-title">全勢力兵力 ${retainerTree.totalForces}</h2>`;
+    '';
   el.innerHTML +=
     (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<div class="ret-tree">' + flat.map(x =>
@@ -401,7 +401,7 @@ function renderRetainerPanel(message) {
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
 const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
-const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '戰後處置'], ['evaluation', '武將評價']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
     politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
