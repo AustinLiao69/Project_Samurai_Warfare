@@ -31,8 +31,8 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-home',''],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
-  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildIntelMenu(); buildPages(); watchPageScroll();
+  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-home','評定間'],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
+  buildPolitics(); buildCommandBar(); buildModuleMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
 document.querySelectorAll('[data-menu]').forEach(btn => {
@@ -130,7 +130,7 @@ function buildPolitics() {
   const byId = {}; politicsMenu.forEach(i => byId[i.id] = i);
   BUGYO.forEach(([name, duty, ids]) => {
     const head = document.createElement('button');
-    head.textContent = name;
+    head.innerHTML = name.replace('奉行','<br>奉行');
     const subBox = document.createElement('div');
     subBox.className = 'sub'; subBox.hidden = true;
     const addBtn = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick=fn; subBox.appendChild(b); };
@@ -138,7 +138,12 @@ function buildPolitics() {
     if (name === '勘定奉行') addBtn('領國財政', () => { goToPage('page-territory'); openModulePanel('territory'); });
     if (name === '軍奉行') addBtn('軍事', () => { goToPage('page-military'); openModulePanel('military'); });
     if (name === '目付') { addBtn('忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); });
-      addBtn('領國', () => { goToPage('page-territory'); openModulePanel('territory'); }); }
+      addBtn('領國', () => { goToPage('page-territory'); openModulePanel('territory'); });
+      addBtn('地圖', () => { const slot=document.getElementById('mapSlot'), m=document.getElementById('mapArea'); if(slot&&m){slot.appendChild(m); m.hidden=false;} goToPage('page-map'); });
+      addBtn('勢力情報', () => runCommand('faction_info'));
+      addBtn('朝廷情報', () => runCommand('court_info'));
+      addBtn('幕府情報', () => runCommand('shogunate_info'));
+      addBtn('武將情報', () => runCommand('retainer_info')); }
     if (name === '取次') addBtn('勢力情報', () => openInfo('faction_info'));
     if (name === '兵糧奉行') addBtn('領國軍糧', () => { goToPage('page-territory'); openModulePanel('territory'); });
     head.onclick = () => { subBox.hidden = !subBox.hidden; };
