@@ -140,7 +140,7 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 }
 
 /* 家臣團組織樹（0003）：編制表式縮排＋階級籤，手機單欄 */
-.ret-msg { background: rgba(169,50,38,.14); border: 1px solid rgba(169,50,38,.55);
+.x-msg {
   border-radius: 4px; padding: .5rem .8rem; }
 .ret-tree { margin-bottom: 1rem; }
 .ret-node { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
