@@ -6,7 +6,7 @@ const GamePhase = Object.freeze({
   MAIN_MENU: 'MAIN_MENU', POLITICS: 'POLITICS', MILITARY: 'MILITARY',
   COUNCIL: 'COUNCIL', INTELLIGENCE: 'INTELLIGENCE', TURN_END: 'TURN_END',
 });
-const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '奉行階段', MILITARY: '軍事階段',
+const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '奉行眾階段', MILITARY: '軍事階段',
   COUNCIL: '評議階段', INTELLIGENCE: '情報階段', TURN_END: '回合結束' };
 
 const MapMode = Object.freeze({ FACTION: 'FACTION', DIPLOMACY: 'DIPLOMACY', TERRITORY: 'TERRITORY' });
@@ -24,7 +24,7 @@ const COMMAND_BAR = [
 
 // 政務主選單 9 項＋第二層子選單（FR-CORE-004/005）；target 為呼叫目標模組
 const POLITICS_MENU = [
-  { id: 'assign_role', label: '任命', target: 'retainer', sub: [] },
+  { id: 'assign_role', label: '任命', target: 'retainer', sub: ['奉行', '官職', '代官'] },
   { id: 'govern_district', label: '治理', target: 'territory', sub: [] },
   { id: 'apply_law', label: '法令', target: 'core', sub: ['樂市樂座', '關所廢止', '檢地', '刀狩令'] },
   { id: 'inspect_territory', label: '視察', target: 'core',
@@ -59,7 +59,7 @@ class GameState {
     this.phase = GamePhase.POLITICS;
     this.mapMode = MapMode.FACTION;
     this.localProvinceId = null;
-    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，奉行階段開始`];
+    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，奉行眾階段開始`];
     return this.snapshot();
   }
   backToMainMenu() {
@@ -147,7 +147,7 @@ class GameState {
     this.data.currentMonth += 1;
     if (this.data.currentMonth > 12) { this.data.currentMonth = 1; this.data.currentYear += 1; }
     this.phase = GamePhase.POLITICS;
-    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，奉行階段開始`;
+    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，奉行眾階段開始`;
     this.log.push(msg);
     return { steps, snapshot: this.snapshot() };
   }
