@@ -177,7 +177,7 @@ module.exports = {
     if (!retainerId || !role) return ok('任命：請選擇家臣與職位', { tree: tree(gameData) });
     const r = getRetainer(gameData, retainerId);
     if (!r) return fail('找不到該家臣');
-    if (role !== '官職' && role !== '代官' && !['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].includes(role)) {
+    if (role === '官職') return fail('請選擇朝廷或幕府官職'); if (role !== '代官' && !['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].includes(role)) {
       const f = gameData.factions.find(x => x.id === r.factionId);
       const titles = [...(f.courtTitles||[]), ...(f.shogunateTitles||[])];
       if (!titles.includes(role)) return fail(`大名家沒有「${role}」官職，不能任命`);
@@ -185,7 +185,7 @@ module.exports = {
     const holder = gameData.retainers.find(x => x.id !== r.id && x.factionId === r.factionId && x.role === role);
     if (holder) return fail(`${role}已由${holder.name}擔任，不能重複任命`);
     if (r.rank === '大名') return fail('大名不能當奉行');
-    r.role = role;
+    r.role = role; r.title = role;
     return ok(`任命${r.name}為${role}`);
   },
   manageRetainers(gameData, action, params) {
