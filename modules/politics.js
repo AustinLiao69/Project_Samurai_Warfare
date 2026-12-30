@@ -60,7 +60,7 @@ function applyLaw(g, lawName) {
       `${n}（耗金${l.cost}${p.laws.includes(n) ? '，已施行' : ''}）${l.desc}`).join('；') };
   if (p.laws.includes(lawName)) return fail(`「${lawName}」已施行，不可重複`);
   if (f.gold < law.cost) return fail(`金錢不足（需 ${law.cost}，現有 ${f.gold}）`);
-  f.gold -= law.cost; law.apply(g, f); p.laws.push(lawName);
+  f.gold -= law.cost; law.apply(g, f); p.laws.push(lawName); f.laws=[...p.laws];
   return { success: true, implemented: true, message: `施行「${lawName}」：${law.desc}` };
 }
 function inspect(g, districtId, opts={}) {
@@ -118,5 +118,5 @@ function ceremony(g, kind, opts={}) { const host=g.retainers.find(r=>r.id===opts
   if (c.agency) { g.intelligence = g.intelligence || { agencyLevel: 1 }; g.intelligence.agencyLevel = (g.intelligence.agencyLevel || 1) + 1; }
   return { success: true, implemented: true, cost, loyaltyDelta, moraleDelta, message: `舉行「${kind}」${host?'主持人'+host.name+'（魅力加成）':''}規模${opts.scale||'中'}，耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}：${c.desc}` };
 }
-function abolishLaw(g,name){const p=ensure(g); if(!p.laws.includes(name)) return fail('該法令未施行'); p.laws=p.laws.filter(x=>x!==name); ownDistricts(g).forEach(d=>d.loyalty=clamp(d.loyalty-2)); return {success:true,implemented:true,message:`廢止「${name}」，民心略降`};}
+function abolishLaw(g,name){const p=ensure(g); if(!p.laws.includes(name)) return fail('該法令未施行'); p.laws=p.laws.filter(x=>x!==name); const f=g.factions.find(x=>x.id===g.playerFactionId); if(f) f.laws=[...p.laws]; ownDistricts(g).forEach(d=>d.loyalty=clamp(d.loyalty-2)); return {success:true,implemented:true,message:`廢止「${name}」，民心略降`};}
 module.exports = { LAWS, CEREMONIES, INSPECT_EVENTS, applyLaw, inspect, ceremony, abolishLaw };
