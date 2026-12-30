@@ -181,7 +181,7 @@ app.get('/api/info/:kind', (req, res) => {
 
 // 模組面板（0004 起逐模組加入）：GET 回標題/內容行/操作表單，POST 執行操作
 const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel(g);
-  return { ...p, title, lines: title === '領國治理' ? p.lines : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
+  return { ...p, title, lines: title === '領國治理' ? p.lines : title === '領國財政' ? territory.financeLines(g) : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
   action: (g, id, body) => territory.action(g, id, body) });
 const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
   territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
