@@ -154,7 +154,8 @@ function buildPolitics() {
     const addBtn = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick=fn; subBox.appendChild(b); };
     ids.forEach(id => { const item = byId[id]; if (item) addBtn(item.label, () => openPoliticsPage(item)); });
     if (name === '勘定奉行') addBtn('領國財政', () => { goToPage('page-territory_finance'); openModulePanel('territory_finance'); });
-    if (name === '軍奉行') addBtn('軍事', () => { goToPage('page-military'); openModulePanel('military'); });
+    if (name === '軍奉行') { addBtn('軍事', () => { goToPage('page-military'); openModulePanel('military'); });
+      addBtn('戰報', () => { goToPage('page-battle_report'); openModulePanel('battle_report'); }); }
     if (name === '目付') { addBtn('忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); });
       addBtn('領國', () => { goToPage('page-territory'); openModulePanel('territory'); });
       addBtn('地圖', () => { const slot=document.getElementById('mapSlot'), m=document.getElementById('mapArea'); if(slot&&m){slot.appendChild(m); m.hidden=false;} goToPage('page-map'); });
@@ -403,7 +404,7 @@ function buildPages() {
   MODULE_BUTTONS.forEach(([name, label]) => {
     const sec = document.createElement('section');
     sec.className = 'page module-page'; sec.id = 'page-' + name;
-    sec.innerHTML =       `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
+    sec.innerHTML =       `<div class="page-banner ${name==='military'||name==='battle_report'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
     sec.innerHTML = sec.innerHTML.replace('<h2', '<button class="back-home">← 回評定間</button><h2');
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
     pages.appendChild(sec);
@@ -458,6 +459,9 @@ function renderRetainerPanel(message) {
   const ronin = retainerTree.ronin || [];
   const candidates = [...direct, ...ronin];
   const superiors = flat.filter(x => ['大名', '宿老', '家老', '部將', '侍大將'].includes(x.rank));
+  const leaders = flat.filter(x => ['宿老', '家老', '部將', '侍大將'].includes(x.rank));
+  const assignable = flat.filter(x => x.rank !== '大名' && !(x.children && x.children.length)).concat(ronin);
+  const supName = id => { const n = flat.find(x => x.id === id); return n ? n.name : ''; };
   const el = $('#page-retainer');
   el.innerHTML = '<div class="page-banner banner-retainer">家臣團</div><button class="back-home">← 回評定間</button>' +
     '';
@@ -482,6 +486,16 @@ function renderRetainerPanel(message) {
     '</select></label>' +
     '<label>職位<select id="fdRank"><option value="家老">家老</option><option value="宿老">宿老</option></select></label>' +
     '<button type="submit">成立家臣團</button></form>' +
+    '<form id="assignForm" class="ret-form"><h3>配屬家臣</h3>' +
+    '<label>家臣（直臣／浪人／可調配者）<select id="asCandidate">' +
+      assignable.map(x => `<option value="${x.id}">${x.name}（${x.rank}${x.superiorId ? '・現屬' + supName(x.superiorId) : ''}）</option>`).join('') +
+    '</select></label>' +
+    '<label>目標家臣團（團長）<select id="asLeader">' +
+      leaders.map(x => `<option value="${x.id}">${x.name}家臣團（${x.rank}・團總兵力 ${x.groupForces}）</option>`).join('') +
+    '</select></label>' +
+    '<label>職位<select id="asRank"></select></label>' +
+    '<button type="submit">配屬</button>' +
+    '<p class="ret-meta">直臣／浪人配屬入團；已配屬且無下屬者可調配至另一團。名額與職位依團長階級。</p></form>' +
     '<form id="appointForm" class="ret-form"><h3>任命</h3>' +
     '<label>家臣（直臣/浪人）<select id="apCandidate">' +
       candidates.map(x => `<option value="${x.id}">${x.name}（${x.rank}・${x.lineage}）</option>`).join('') +
@@ -516,6 +530,26 @@ function renderRetainerPanel(message) {
     if (r.tree) retainerTree = r.tree;
     renderRetainerPanel(r.message);
   };
+  const asLeader = $('#asLeader'), asRank = $('#asRank');
+  const fillAssignRanks = () => {
+    const leader = leaders.find(x => x.id === asLeader.value);
+    const ranks = leader ? Object.keys(retainerTree.appointRules[leader.rank] || {}).filter(k => !k.startsWith('_')) : [];
+    asRank.innerHTML = ranks.map(rk => `<option value="${rk}">${rk}（兵力 ${retainerTree.forceCap[rk]}）</option>`).join('');
+  };
+  if (asLeader) { asLeader.onchange = fillAssignRanks; fillAssignRanks(); }
+  const assignForm = $('#assignForm');
+  if (assignForm) assignForm.onsubmit = (e) => {
+    e.preventDefault();
+    const cand = assignable.find(x => x.id === $('#asCandidate').value);
+    const leader = leaders.find(x => x.id === asLeader.value);
+    if (!cand || !leader) return showDialog('配屬家臣', '<p>請選擇家臣與目標家臣團。</p>');
+    confirmDialog('配屬家臣', `將${cand.name}配屬至${leader.name}家臣團（職位${asRank.value}），確定嗎？`, async () => {
+      const r = await post('/api/retainers/assign-group',
+        { retainerId: cand.id, leaderId: leader.id, newRank: asRank.value });
+      if (r.tree) retainerTree = r.tree;
+      renderRetainerPanel(r.message);
+    });
+  };
   document.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () =>
     confirmDialog('解除任命', '解除後本人與其下屬回收為直臣，確定嗎？', async () => {
       const r = await post('/api/retainers/dismiss',
@@ -541,10 +575,11 @@ function renderRetainerPanel(message) {
       if (ids.has(n.dataset.node)) n.hidden = open || Number(n.dataset.depth) > parent.depth + 1;
     });
   });
+  if (message) showDialog('家臣團', `<p>${message}</p>`);
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國治理'], ['territory_finance', '領國財政'], ['territory_supply', '領國軍糧'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
+const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國治理'], ['territory_finance', '領國財政'], ['territory_supply', '領國軍糧'], ['military', '軍事'], ['battle_report', '戰報'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
@@ -572,7 +607,7 @@ async function openModulePanel(name, message) {
 }
 function renderModulePanel(name, panel, message) {
   const el = $('#page-' + name);
-  el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + '' +
+  el.innerHTML = `<div class="page-banner ${name==='military'||name==='battle_report'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + '' +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3 class="form-toggle" style="cursor:pointer">${a.label} ▸</h3><div class="form-body" hidden>` +

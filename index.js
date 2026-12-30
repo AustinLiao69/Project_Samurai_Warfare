@@ -161,6 +161,11 @@ app.post('/api/retainers/appoint', (req, res) => {
   const result = retainer.appoint(game.data, req.body || {});
   res.status(result.success ? 200 : 400).json({ ...result, tree: retainer.tree(game.data) });
 });
+app.post('/api/retainers/assign-group', (req, res) => {
+  if (!requireGame(res)) return;
+  const result = retainer.assignToGroup(game.data, req.body || {});
+  res.status(result.success ? 200 : 400).json({ ...result, tree: retainer.tree(game.data) });
+});
 app.post('/api/retainers/dismiss', (req, res) => {
   if (!requireGame(res)) return;
   const result = retainer.dismiss(game.data, req.body || {});
@@ -181,12 +186,14 @@ app.get('/api/info/:kind', (req, res) => {
 
 // 模組面板（0004 起逐模組加入）：GET 回標題/內容行/操作表單，POST 執行操作
 const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel(g);
-  return { ...p, title, lines: title === '領國治理' ? p.lines : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
+  return { ...p, title, lines: title === '領國治理' ? p.lines : title === '領國財政' ? territory.financeLines(g) : title === '領國軍糧' ? territory.supplyLines(g) : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
   action: (g, id, body) => territory.action(g, id, body) });
 const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
   territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
   territory_supply: territoryView('領國軍糧', ['buy_supply','transport','requisition']),
-  military, council, intelligence, postwar, faction, evaluation, work, diplomacy };
+  military, battle_report: { panel: g => military.battleReportPanel(g),
+    action: () => ({ success: false, implemented: true, message: '戰報為彙整頁，無可執行操作' }) },
+  council, intelligence, postwar, faction, evaluation, work, diplomacy };
 app.get('/api/modules/:name', (req, res) => {
   if (!requireGame(res)) return;
   const m = MODULES[req.params.name];
