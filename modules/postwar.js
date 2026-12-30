@@ -104,17 +104,17 @@ module.exports = { label: LABEL, implemented: true, REWARD_BONUS, initialLoyalty
   dissatisfaction, decideTerritory, decideCorps, grantReward, recovery, pending,
   panel(g) { const list = pending(g);
     return { title: '處置', lines: list.length
-      ? list.map(p => `${p.id}：佔領${(g.provinces.find(x => x.id === p.provinceId) || {}).name}（原屬 ${p.fromFactionId}）${p.step === 2 ? '，待家臣團處理' : '，待領地處置'}`)
+      ? list.map(p => `佔領${(g.provinces.find(x => x.id === p.provinceId) || {}).name}（原屬${(g.factions.find(x=>x.id===p.fromFactionId)||{}).name||''}）${p.step === 2 ? '，待家臣團處理' : '，待領地處置'}`)
       : ['目前無待處置的佔領領地（攻佔敵郡/城後出現）。'],
       actions: [
-        { id: 'territory', label: 'Step1 領地處置', fields: [
-          { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: p.id })) },
+        { id: 'territory', label: '第一步 領地處置', fields: [
+          { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: `佔領${(g.provinces.find(x=>x.id===p.provinceId)||{}).name||''}` })) },
           { name: 'choice', label: '方式', options: [
             { value: 'confiscate', label: '沒收領地' }, { value: 'surrender', label: '投降保地' }] },
           { name: 'reward', label: '賞賜（投降保地時，可空）', options: [
             { value: '', label: '（無賞賜）' }, ...Object.keys(REWARD_BONUS).map(k => ({ value: k, label: k }))] }] },
-        { id: 'corps', label: 'Step2 家臣團處理', fields: [
-          { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: p.id })) },
+        { id: 'corps', label: '第二步 家臣團處理', fields: [
+          { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: `佔領${(g.provinces.find(x=>x.id===p.provinceId)||{}).name||''}` })) },
           { name: 'choice', label: '方式', options: [
             { value: 'whole', label: '整團收編' }, { value: 'selective', label: '分化收編' },
             { value: 'disband', label: '全部解散' }] }] },
