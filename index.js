@@ -35,7 +35,7 @@ function requireGame(res) {
 // 主選單四選項（FR-CORE-001）
 app.get('/api/menu', (req, res) => {
   res.json({ title: '戰國三代記', options: [
-    { id: 'new_game', label: '從頭開始' }, { id: 'load_game', label: '讀取存檔' },
+    { id: 'new_game', label: '從頭開始' }, { id: 'load_game', label: '讀取' },
     { id: 'custom_retainer', label: '自創武將' }, { id: 'titles', label: '稱號一覽' },
   ], commandBar: COMMAND_BAR, politicsMenu: POLITICS_MENU, snapshot: game.snapshot() });
 });
