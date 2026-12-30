@@ -111,10 +111,38 @@ function financeLines(g) { const own = ownDistricts(g);
     if (d.type === '軍事') supply += amt; else gold += amt;
     return `${c.name}・${d.name}（${d.type}郡）年貢率 ${Math.round(d.taxRate * 100)}%、產出 ${out}、預估月收 ${d.type === '軍事' ? '軍糧' : '金'} ${amt}`; });
   return [`各郡年貢率（共 ${own.length} 郡）預估月收：金 ${gold}、軍糧 ${supply}`, ...rows]; }
+function supplyLines(g) { // F019 領國軍糧：目前總兵糧狀況（0013/0014 faction.militarySupply）
+  const f = g.factions.find(x => x.id === g.playerFactionId) || {};
+  const total = f.militarySupply || 0;
+  const own = ownDistricts(g);
+  const monthlyIncome = own.filter(({ d }) => d.type === '軍事')
+    .reduce((a, { d }) => a + Math.floor(districtOutput(d) * d.taxRate), 0);
+  const units = ((g.military && g.military.units) || [])
+    .filter(u => u.status === '出兵中' && (!u.factionId || u.factionId === g.playerFactionId));
+  const troops = units.reduce((a, u) => a + (u.troops || 0), 0);
+  // 預估月消耗與 military.upkeep 結算公式一致（主將政治、本家分擔比例）
+  const monthlyCost = units.reduce((a, u) => {
+    const cmd = g.retainers.find(r => r.id === u.commanderId);
+    const politics = cmd && cmd.eval ? cmd.eval.politics : 50;
+    return a + Math.round((u.troops || 0) / 10 * (1.2 - politics / 200) *
+      (u.costShareHouse == null ? 1 : u.costShareHouse)); }, 0);
+  const net = monthlyIncome - monthlyCost;
+  const lines = [`目前總兵糧 ${total}（金 ${f.gold || 0}，購買軍糧每單位 1 金）`,
+    `預估月收軍糧 ${monthlyIncome}（軍事郡 ${own.filter(({ d }) => d.type === '軍事').length} 郡年貢）`];
+  if (!units.length) lines.push('目前無出兵消耗，兵糧只增不減');
+  else {
+    lines.push(`出兵中 ${units.length} 單位、共 ${troops} 人，預估月消耗軍糧 ${monthlyCost}`);
+    lines.push(`每月淨增減 ${net >= 0 ? '+' : ''}${net}` +
+      (monthlyCost > monthlyIncome
+        ? `，現有兵糧約可支撐 ${Math.floor(total / (monthlyCost - monthlyIncome))} 個月`
+        : '，月收足以支撐出兵消耗'));
+    if (total <= 0) lines.push('警告：兵糧已耗盡，出兵單位將自動撤退、士氣崩潰');
+  }
+  return lines; }
 function ownDistricts(g) { const out = []; eachDistrict(g, (d, c, p) => {
   if (p.factionId === g.playerFactionId) out.push({ d: ensureDistrict(d), c, p }); }); return out; }
 module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, districtOutput,
-  setTaxRate, upgradeFacility, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict, financeLines,
+  setTaxRate, upgradeFacility, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict, financeLines, supplyLines,
   governDistrict(g, districtId, params) { params = params || {};
     if (params.action === 'set_tax') return setTaxRate(g, districtId, params.rate);
     if (params.action === 'upgrade') return upgradeFacility(g, districtId, params.category);
