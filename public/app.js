@@ -142,7 +142,7 @@ function buildPolitics() {
       addBtn('勢力情報', () => runCommand('faction_info'));
       addBtn('朝廷情報', () => runCommand('court_info'));
       addBtn('幕府情報', () => runCommand('shogunate_info'));
-      addBtn('武將情報', () => runCommand('retainer_info')); }
+ }
     if (name === '取次') addBtn('外交', () => { goToPage('page-diplomacy'); openModulePanel('diplomacy'); });
     if (name === '兵糧奉行') addBtn('領國軍糧', () => { goToPage('page-territory'); openModulePanel('territory'); });
     head.onclick = () => { subBox.hidden = !subBox.hidden; };
