@@ -48,6 +48,7 @@ function reward(g, retainerId, rewardType) {
   const faction = g.factions.find(f => f.id === g.playerFactionId);
   if (faction.gold < spec.cost) return { success: false, implemented: true, message: `金錢不足（需 ${spec.cost}，現有 ${faction.gold}）` };
   faction.gold -= spec.cost;
+  r.merits = r.merits || []; r.merits.push(`第${g.currentTurn || 1}回合 獎賞：${rewardType}`); if (r.merits.length > 50) r.merits.shift();
   const res = applyLoyaltyDelta(g, retainerId, spec.delta, `獎賞：${rewardType}`);
   return { ...res, message: `賜${r.name}${rewardType}（耗金 ${spec.cost}），忠誠上升。` };
 }
