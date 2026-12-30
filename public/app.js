@@ -116,26 +116,33 @@ function renderLocal(local) {
   $('#backMap').onclick = async () => renderMap((await post('/api/map/exit-local')).map);
 }
 
-// 政務選單 9 項＋子選單
+// 奉行六部門
+const BUGYO = [
+  ['政務奉行','人事、內政、地方治理', ['assign_role','govern_district','apply_law','inspect_territory','hold_ceremony']],
+  ['勘定奉行','財政、稅收、預算、帳務', []],
+  ['軍奉行','軍隊管理、軍備、作戰規劃', ['recruit_peasants']],
+  ['目付','情報蒐集、監察、情報分析', []],
+  ['取次','外交、談判、對外聯絡', []],
+  ['兵糧奉行','糧食、物資、補給與運輸', []],
+];
 function buildPolitics() {
   const box = $('#politicsMenu'); box.innerHTML = '';
-  politicsMenu.filter(i => !['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
-    const btn = document.createElement('button');
-    btn.textContent = item.label;
+  const byId = {}; politicsMenu.forEach(i => byId[i.id] = i);
+  BUGYO.forEach(([name, duty, ids]) => {
+    const head = document.createElement('button');
+    head.textContent = `${name}（${duty}）`;
     const subBox = document.createElement('div');
     subBox.className = 'sub'; subBox.hidden = true;
-    item.sub.forEach(sub => {
-      const sb = document.createElement('button');
-      sb.textContent = sub;
-      sb.onclick = () => openPoliticsPage(item, sub);
-      subBox.appendChild(sb);
-    });
-    btn.onclick = () => openPoliticsPage(item);
-    box.append(btn, subBox);
-  });
-  [['military','軍事']].forEach(([name,label]) => {
-    const b = document.createElement('button'); b.textContent = label;
-    b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
+    const addBtn = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick=fn; subBox.appendChild(b); };
+    ids.forEach(id => { const item = byId[id]; if (item) addBtn(item.label, () => openPoliticsPage(item)); });
+    if (name === '勘定奉行') addBtn('領國財政', () => { goToPage('page-territory'); openModulePanel('territory'); });
+    if (name === '軍奉行') addBtn('軍事', () => { goToPage('page-military'); openModulePanel('military'); });
+    if (name === '目付') { addBtn('忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); });
+      addBtn('領國', () => { goToPage('page-territory'); openModulePanel('territory'); }); }
+    if (name === '取次') addBtn('勢力情報', () => openInfo('faction_info'));
+    if (name === '兵糧奉行') addBtn('領國軍糧', () => { goToPage('page-territory'); openModulePanel('territory'); });
+    head.onclick = () => { subBox.hidden = !subBox.hidden; };
+    box.append(head, subBox);
   });
 }
 const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
