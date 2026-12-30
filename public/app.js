@@ -465,8 +465,8 @@ function renderModulePanel(name, panel, message) {
 async function openPerson(id) {
   const r = await api('/api/retainers/' + id + '/profile');
   if (!r.success) return showDialog('武將個人總覽', `<p>${r.message}</p>`);
-  const p = r.profile, el = $('#page-person');
-  el.innerHTML = `<div class="page-banner banner-retainer">${p.name}</div><button class="back-home">← 回評定間</button>` +
+  const p = r.profile;
+  showDialog(p.name,
     '<ul class="mod-lines">' +
     `<li>階級 ${p.rank}・系譜 ${p.lineage || ''}</li>` +
     (p.forces != null ? `<li>兵力 ${p.forces}・團總兵力 ${p.groupForces}</li>` : '') +
@@ -475,7 +475,5 @@ async function openPerson(id) {
     (p.superiorName ? `<li>直屬上司 ${p.superiorName}</li>` : '') +
     `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li>` +
     `<li>下屬 ${p.subordinates.length ? p.subordinates.map(x => x.name + '（' + x.rank + '）').join('、') : '無'}</li>` +
-    '</ul>';
-  el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  goToPage('page-person');
+    '</ul>');
 }
