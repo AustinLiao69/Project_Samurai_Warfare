@@ -82,7 +82,7 @@ function renderHud(s) {
   const era = s.year === 1560 ? '永祿三年' : s.year + '年';
   const months = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
   $('#hud').innerHTML = `<span>${era}${months[s.month-1]}月</span>` +
-    `<span>${s.playerFaction.name}</span><span>金</span><span>軍糧</span>`;
+    `<span>${s.playerFaction.name}</span>`;
 }
 function renderMap(map) {
   if (!map) return;
