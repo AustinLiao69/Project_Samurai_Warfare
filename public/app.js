@@ -192,7 +192,7 @@ async function openPoliticsPage(item, sub) {
     let distSel=''; if(sub==='代官'){const terr=await api('/api/modules/territory'); const tax=((terr.panel||{}).actions||[]).find(a=>a.id==='set_tax'); const opts=tax?tax.fields.find(f=>f.name==='districtId').options:[]; distSel=`<label>郡 <select id="polDist">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label>`;} const deptSel = sub === '奉行' ? `<label>奉行眾職位 <select id="polDept">${['政務奉行','勘定奉行','軍奉行','目付','取次','兵糧奉行'].map(x=>`<option>${x}</option>`).join('')}</select></label>` : '';
     body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>${deptSel}${distSel}<button class="action-link" id="polGo">任命${sub}</button><p class="ret-msg"></p>`;
     body.querySelector('#polGo').onclick = async () => {
-      const dept = body.querySelector('#polDept'); const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: dept ? dept.value : (body.querySelector('#polDist') ? body.querySelector('#polDist').value+'代官' : sub) });
+      const dept = body.querySelector('#polDept'); const dist = body.querySelector('#polDist'); const r = dist ? await post('/api/modules/territory/assign_daikan', { districtId: dist.value, retainerId: body.querySelector('#polRet').value }) : await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value, role: dept ? dept.value : sub });
       body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
     };
     return;
