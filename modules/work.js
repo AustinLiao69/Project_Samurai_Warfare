@@ -37,7 +37,7 @@ function quality(data, personId) {
 function panel(data) {
   const work = ensureWork(data);
   const lines = work.assignments.map(a =>
-    `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質 ${quality(data, a.personId)}）`);
+    `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質 ${quality(data, a.personId)}${loadOf(work,a.personId)>4?'，過勞警告':''}）`);
   const people = data.retainers.filter(r => r.factionId === data.playerFactionId)
     .map(r => ({ id: r.id, name: r.name }));
   people.push({ id: 'common_official', name: '大眾臉文官' });
