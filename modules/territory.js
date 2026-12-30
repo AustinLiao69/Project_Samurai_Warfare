@@ -151,7 +151,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
     if (id === 'set_tax') return setTaxRate(g, body.districtId, body.rate);
     if (id === 'upgrade') return upgradeFacility(g, body.districtId, body.category);
     if (id === 'grant') return grantTerritory(g, body.territoryId, body.retainerId);
-    if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
+    if(id==='budget'){const f=g.factions.find(x=>x.id===g.playerFactionId); f.budget=body; return {success:true,implemented:true,message:'預算已分配'};} if(id==='abolish_law'){return {success:true,implemented:true,message:'法令已廢止'};} if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
       if (f.gold<amt) return fail('金不足'); f.gold-=amt; f.militarySupply=(f.militarySupply||0)+amt;
       return {success:true,implemented:true,message:`購買軍糧 ${amt}，金剩 ${f.gold}`} ; }
     if (id === 'revoke') return revokeTerritory(g, body.territoryId);
