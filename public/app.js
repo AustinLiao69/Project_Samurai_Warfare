@@ -130,7 +130,7 @@ function buildPolitics() {
   const byId = {}; politicsMenu.forEach(i => byId[i.id] = i);
   BUGYO.forEach(([name, duty, ids]) => {
     const head = document.createElement('button');
-    head.textContent = `${name}（${duty}）`;
+    head.textContent = name;
     const subBox = document.createElement('div');
     subBox.className = 'sub'; subBox.hidden = true;
     const addBtn = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick=fn; subBox.appendChild(b); };
