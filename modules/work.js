@@ -66,4 +66,4 @@ function act(data, action, params) {
   }
   return { success: false, message: '未知操作' };
 }
-module.exports = { DEPARTMENTS, ensureWork, panel, act, quality, loadOf };
+module.exports = { DEPARTMENTS, ensureWork, panel, act, action: act, quality, loadOf };

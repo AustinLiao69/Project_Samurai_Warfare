@@ -102,3 +102,39 @@ test('API：新遊戲→任命家老組團→組織樹兵力→解除回收→�
   tree = await fetch(base + '/api/retainers/tree').then(x => x.json());
   assert.equal(tree.root.children.find(c => c.id === 'niwa_nagahide').rank, '家老');
 });
+
+test('SIT：工作分配挪移與新增跨模組', async () => {
+  await post('/api/game/new', { factionId: 'oda' });
+  let r = await fetch(base + '/api/modules/work').then(x => x.json());
+  assert.ok(r.panel.lines.length >= 10);
+  r = await post('/api/modules/work/move_work', { task: '治理', personId: 'common_official' });
+  assert.ok(r.success !== false);
+  r = await post('/api/modules/work/add_work', { task: '治水', personId: 'common_official' });
+  assert.ok(r.success !== false);
+});
+test('SIT：各模組面板皆可載入', async () => {
+  await post('/api/game/new', { factionId: 'oda' });
+  for (const m of ['intrigue','territory','military','council','intelligence','postwar','faction','evaluation','work']) {
+    const r = await fetch(base + '/api/modules/' + m).then(x => x.json());
+    assert.equal(r.success, true, m);
+  }
+});
+test('SIT：選勢力開局與自動存檔還原', async () => {
+  let r = await post('/api/game/new', { factionId: 'imagawa' });
+  assert.equal(r.snapshot.playerFaction.name, '今川家');
+  r = await fetch(base + '/api/saves').then(x => x.json());
+  assert.equal(r.auto.empty, false);
+});
+test('SIT：政務法令視察儀式流程', async () => {
+  await post('/api/game/new', { factionId: 'oda' });
+  for (const [id, sub] of [['apply_law','樂市樂座'],['inspect_territory','各郡城狀況'],['hold_ceremony','茶會']]) {
+    const r = await post('/api/politics/' + id, { sub });
+    assert.ok(r.result, id);
+  }
+});
+test('SIT：結束回合全結算步驟', async () => {
+  await post('/api/game/new', { factionId: 'oda' });
+  const r = await post('/api/game/end-turn');
+  assert.ok(r.steps.length >= 5);
+  assert.equal(r.autoSave.empty, false);
+});
