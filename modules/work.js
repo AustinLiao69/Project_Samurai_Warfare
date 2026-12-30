@@ -30,7 +30,7 @@ function loadOf(work, personId) { return work.assignments.filter(a => a.personId
 function loadLabel(n) { return n <= 2 ? '輕鬆' : n <= 4 ? '忙碌' : '過勞'; }
 function quality(data, personId) {
   const r = data.retainers.find(x => x.id === personId);
-  const e=(r&&(r.eval||r.abilities))||{}; const ability = r ? Math.round(((e.politics||50)+(e.intelligence||50)+(e.military||50)+(e.charisma||50))/4) : 50;
+  const e=(r&&(r.eval||r.abilities))||{}; const ability = r ? Math.round(((e.politics||50)+(e.strategy||e.intelligence||50)+(e.military||50)+(e.charisma||50))/4) : 50;
   const load = loadOf(ensureWork(data), personId);
   return Math.max(10, Math.min(100, ability - Math.max(0, load - 2) * 10));
 }
