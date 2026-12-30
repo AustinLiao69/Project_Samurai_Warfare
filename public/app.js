@@ -150,7 +150,7 @@ const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
 function ensurePage(id, title) {
   let el = document.getElementById(id);
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
-  el.innerHTML = '<button class="back-home">← 回主頁面</button>' + `<div class="page-banner banner-home">${title}</div><div class="sub-body"></div>`;
+  el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回主頁面</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   return el;
 }
@@ -277,8 +277,8 @@ function buildPages() {
   MODULE_BUTTONS.forEach(([name, label]) => {
     const sec = document.createElement('section');
     sec.className = 'page module-page'; sec.id = 'page-' + name;
-    sec.innerHTML = '<button class="back-home">← 回主頁面</button>' +
-      `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
+    sec.innerHTML =       `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
+    sec.innerHTML = sec.innerHTML.replace('<h2', '<button class="back-home">← 回主頁面</button><h2');
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
     pages.appendChild(sec);
   });
@@ -333,8 +333,8 @@ function renderRetainerPanel(message) {
   const candidates = [...direct, ...ronin];
   const superiors = flat.filter(x => ['大名', '宿老', '家老', '部將', '侍大將'].includes(x.rank));
   const el = $('#page-retainer');
-  el.innerHTML = '<button class="back-home">← 回主頁面</button>' +
-    `<div class="page-banner banner-retainer">家臣團</div><h2 class="page-title">全勢力兵力 ${retainerTree.totalForces}</h2>`;
+  el.innerHTML = '<div class="page-banner banner-retainer">家臣團</div><button class="back-home">← 回主頁面</button>' +
+    `<h2 class="page-title">全勢力兵力 ${retainerTree.totalForces}</h2>`;
   el.innerHTML +=
     (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<div class="ret-tree">' + flat.map(x =>
@@ -417,8 +417,7 @@ async function openModulePanel(name, message) {
 }
 function renderModulePanel(name, panel, message) {
   const el = $('#page-' + name);
-  el.innerHTML = '<button class="back-home">← 回主頁面</button>' +
-    `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${panel.title}</div>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+  el.innerHTML = `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回主頁面</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
