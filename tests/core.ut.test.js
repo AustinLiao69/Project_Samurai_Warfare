@@ -83,7 +83,7 @@ test('政務選單結構：8 項（評定每月自動召開）、設定列 4 項
     ['任命', '治理', '法令', '視察', '儀式', '召集', '家臣管理', '授予知行']);
   assert.deepEqual(POLITICS_MENU.find(m => m.id === 'hold_ceremony').sub,
     ['圍獵', '茶會', '慶賀', '接見使節']);
-  assert.equal(COMMAND_BAR.length, 4);
+  assert.equal(COMMAND_BAR.length, 3);
 });
 
 test('存讀檔 roundtrip：10 槽＋自動存檔、真實檔案（fallback 後端）', async () => {

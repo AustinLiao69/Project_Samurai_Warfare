@@ -32,7 +32,7 @@ const post = (p, body) => fetch(base + p, { method: 'POST',
 
 test('API：主選單四選項', async () => {
   const r = await fetch(base + '/api/menu').then(r => r.json());
-  assert.deepEqual(r.options.map(o => o.label), ['從頭開始', '讀取存檔', '自創武將', '稱號一覽']);
+  assert.deepEqual(r.options.map(o => o.label), ['從頭開始', '讀取', '自創武將', '稱號一覽']);
 });
 
 test('API：新遊戲→地圖切換→結束回合（自動存檔）→存讀檔', async () => {

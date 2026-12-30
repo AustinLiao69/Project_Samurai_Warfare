@@ -18,8 +18,8 @@ const DIPLOMACY_LABEL = { hostile: '敵對', alliance: '同盟', marriage: '婚�
 
 // 常駐命令列 8 項（FR-CORE-003）
 const COMMAND_BAR = [
-  { id: 'load', label: '讀取存檔' }, { id: 'save', label: '儲存存檔' },
-  { id: 'main_menu', label: '回到主畫面' }, { id: 'map_switch', label: '地圖切換' },
+  { id: 'load', label: '讀取' }, { id: 'save', label: '儲存' },
+  { id: 'main_menu', label: '回到主畫面' },
 ];
 
 // 政務主選單 9 項＋第二層子選單（FR-CORE-004/005）；target 為呼叫目標模組

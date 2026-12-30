@@ -210,7 +210,7 @@ function buildCommandBar() {
 }
 async function runCommand(id) {
   if (id === 'save') return openSlots('save');
-  if (id === 'load') return confirmDialog('讀取存檔', '讀取存檔將覆蓋目前進度，確定嗎？', () => openSlots('load'));
+  if (id === 'load') return confirmDialog('讀取', '讀取將覆蓋目前進度，確定嗎？', () => openSlots('load'));
   if (id === 'main_menu') return confirmDialog('回到主畫面', '未儲存的進度將遺失，確定回到主畫面嗎？', async () => {
     await post('/api/game/main-menu');
     $('#gameScreen').hidden = true; $('#mainMenu').hidden = false;
@@ -246,14 +246,14 @@ async function openSlots(mode, fromMainMenu) {
     if (mode === 'load' && !s.empty) btn = `<button data-load="${s.slot}">讀取</button>`;
     return `<div class="slot"><span>${isAuto ? '自動存檔' : '槽位 ' + s.slot}：${label}</span>${btn}</div>`;
   };
-  showDialog(mode === 'save' ? '儲存存檔' : '讀取存檔',
+  showDialog(mode === 'save' ? '儲存' : '讀取',
     row(data.auto, true) + data.slots.map(s => row(s, false)).join(''));
   document.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
     const slot = b.dataset.save;
     const existing = data.slots.find(s => s.slot == slot);
     const doSave = async () => {
       const r = await post(`/api/saves/${slot}`, {});
-      showDialog('儲存存檔', `<p>${r.success ? `已儲存至槽位 ${slot}（${r.slot.name}）。` : r.message}</p>`);
+      showDialog('儲存', `<p>${r.success ? `已儲存至槽位 ${slot}（${r.slot.name}）。` : r.message}</p>`);
     };
     if (existing && !existing.empty) confirmDialog('覆寫存檔', `槽位 ${slot} 已有存檔，確定覆寫嗎？`, doSave);
     else doSave();
@@ -261,7 +261,7 @@ async function openSlots(mode, fromMainMenu) {
   document.querySelectorAll('[data-load]').forEach(b => b.onclick = async () => {
     const r = await post(`/api/saves/${b.dataset.load}/load`);
     if (r.success) enterGame(r.snapshot, r.map);
-    else showDialog('讀取存檔', `<p>${r.message}</p>`);
+    else showDialog('讀取', `<p>${r.message}</p>`);
   });
 }
 
