@@ -148,6 +148,7 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
       fromFactionId: province.factionId, attackerCommanderId: cmd.id,
       attackerTroops: unit.troops, totalAttackerTroops: unit.troops, turn: g.currentTurn });
     province.factionId = g.playerFactionId; province.holderId = player(g).daimyoId;
+    cmd.merits = cmd.merits || []; cmd.merits.push(`第${g.currentTurn}回合 戰功：佔領${targetName}`); if (cmd.merits.length > 50) cmd.merits.shift();
     result += '；已佔領，待處置（0009）';
   }
   return { success: true, implemented: true, captured, layers, message: result };
