@@ -154,12 +154,19 @@ const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
 function ensurePage(id, title) {
   let el = document.getElementById(id);
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
-  el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><div class="sub-body"></div>';
+  el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
+    const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
+    el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
+    const f = el.querySelector('.mod-form'); if (f) f.scrollIntoView({behavior:'smooth'});
+    showDialog(m[1], '<p>已選定此郡，往下選治理指令執行。</p>'); }; });
   return el;
 }
 async function openPoliticsPage(item, sub) {
+  if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
   const el = ensurePage('politics-' + item.id, item.label);
   goToPage(el.id);
   const body = el.querySelector('.sub-body');
@@ -189,19 +196,7 @@ async function openPoliticsPage(item, sub) {
     };
     return;
   }
-  if (item.id === 'govern_district') {
-    const terr = await api('/api/modules/territory');
-    const tax = ((terr.panel||{}).actions||[]).find(a => a.id === 'set_tax');
-    const opts = tax ? tax.fields.find(f => f.name === 'districtId').options : [];
-    body.innerHTML = `<label>郡 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label>` +
-      '<label>年貢率 <input id="polRate" type="number" step="0.05" min="0.1" max="0.5" value="0.3"></label>' +
-      '<button class="action-link" id="polGo">設定年貢率</button><p class="ret-msg"></p>';
-    body.querySelector('#polGo').onclick = async () => {
-      const r = await post('/api/modules/territory/set_tax', { districtId: body.querySelector('#polTerr').value, rate: Number(body.querySelector('#polRate').value) });
-      body.querySelector('.ret-msg').textContent = (r.result||r).message || '完成'; loadAllPages();
-    };
-    return;
-  }
+  if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
   if (item.id === 'manage_retainers' && sub !== '任免家臣') {
     const info = await api('/api/info/retainers');
     body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">執行${sub}</button><p class="ret-msg"></p>`;
@@ -464,6 +459,11 @@ function renderRetainerPanel(message) {
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
+    const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
+    el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
+    const f = el.querySelector('.mod-form'); if (f) f.scrollIntoView({behavior:'smooth'});
+    showDialog(m[1], '<p>已選定此郡，往下選治理指令執行。</p>'); }; });
   el.querySelectorAll('[data-person]').forEach(b => b.onclick = () => openPerson(b.dataset.person));
   el.querySelectorAll('[data-toggle-node]').forEach(b => b.onclick = () => {
     const open = b.getAttribute('aria-expanded') === 'true';
@@ -518,14 +518,22 @@ function renderModulePanel(name, panel, message) {
     e.preventDefault();
     const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
     const label = form.querySelector('h3').textContent;
-    const summary = [...form.querySelectorAll('label')].map(l => l.textContent.trim()).join('、');
-    if (!confirm(`確認執行「${label}」？\n${summary}`)) return;
+    const summary = [...form.querySelectorAll('select,input')].map(el => el.options ? el.options[el.selectedIndex].textContent : el.value).join('、');
+    const ok = await new Promise(res => { showDialog('確認執行', `<p>「${label}」</p><p>${summary}</p><button id="wizYes">確定</button> <button id="wizNo">取消</button>`);
+      document.getElementById('wizYes').onclick = () => { $('#overlay').hidden = true; res(true); };
+      document.getElementById('wizNo').onclick = () => { $('#overlay').hidden = true; res(false); }; });
+    if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
-    renderModulePanel(name, r.panel || panel, r.message);
+    renderModulePanel(name, r.panel || panel); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
+    const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
+    el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
+    const f = el.querySelector('.mod-form'); if (f) f.scrollIntoView({behavior:'smooth'});
+    showDialog(m[1], '<p>已選定此郡，往下選治理指令執行。</p>'); }; });
 }
 
 async function openPerson(id) {
