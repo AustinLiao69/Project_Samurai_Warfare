@@ -42,7 +42,7 @@ function panel(g) {
   const d = ensure(g);
   const others = g.factions.filter(f => f.id !== g.playerFactionId);
   return { title: '外交', lines: others.map(f =>
-    `${f.name}（${f.daimyoName || ''}）關係 ${d.relations[f.id]} ${d.relations[f.id] >= 70 ? '友好' : d.relations[f.id] <= 30 ? '敵對' : '中立'}`),
+    { const dm = g.retainers.find(r => r.id === f.daimyoId); return `${f.name}（${dm ? dm.name : '大名'}）關係 ${d.relations[f.id]} ${d.relations[f.id] >= 70 ? '友好' : d.relations[f.id] <= 30 ? '敵對' : '中立'}`; }),
     note: '取次負責外交談判與對外聯絡；贈禮可改善關係。',
     actions: [{ id: 'gift', label: '贈禮', fields: [
       { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) },
