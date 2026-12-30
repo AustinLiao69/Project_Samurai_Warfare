@@ -128,8 +128,7 @@ app.get('/api/retainers/:id/profile', (req, res) => {
   const r = game.data.retainers.find(x => x.id === req.params.id);
   if (!r) return res.status(404).json({ success: false, message: '找不到該武將' });
   const pub = retainer.getAll(game.data).find(x => x.id === r.id) || { id: r.id, name: r.name, rank: r.rank, lineage: r.lineage };
-  const works = game.data.work ? Object.entries(game.data.work.assignments || {})
-    .filter(([, pid]) => pid === r.id).map(([task]) => task) : [];
+  const works = game.data.work ? (game.data.work.assignments || []).filter(a => a.personId === r.id).map(a => a.task) : [];
   const subs = game.data.retainers.filter(x => x.superiorId === r.id).map(x => ({ id: x.id, name: x.name, rank: x.rank }));
   res.json({ success: true, profile: { ...pub, factionId: r.factionId, works, subordinates: subs } });
 });

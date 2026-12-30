@@ -167,6 +167,29 @@ async function openPoliticsPage(item, sub) {
     body.querySelectorAll('button').forEach((b, i) => b.onclick = () => openPoliticsPage(item, item.sub[i]));
     return;
   }
+  if (item.id === 'manage_retainers' && sub !== '任免家臣') {
+    const info = await api('/api/info/retainers');
+    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">執行${sub}</button><p class="ret-msg"></p>`;
+    body.querySelector('#polGo').onclick = async () => {
+      const r = await post(`/api/politics/${item.id}`, { sub, retainerId: body.querySelector('#polRet').value });
+      body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
+    };
+    return;
+  }
+  if (item.id === 'grant_territory') {
+    const info = await api('/api/info/retainers');
+    const terr = await api('/api/modules/territory');
+    const grant = ((terr.panel||{}).actions||[]).find(a => a.id === 'grant');
+    const opts = grant ? grant.fields.find(f => f.name === 'territoryId').options : [];
+    body.innerHTML = `<label>封地 <select id="polTerr">${opts.map(o=>`<option value="${o.value}">${o.label}</option>`).join('')}</select></label>` +
+      `<label>受封者 <select id="polRet">${(info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
+      '<button class="action-link" id="polGo">確認知行分配</button><p class="ret-msg"></p>';
+    body.querySelector('#polGo').onclick = async () => {
+      const r = await post(`/api/politics/${item.id}`, { sub, territoryId: body.querySelector('#polTerr').value, retainerId: body.querySelector('#polRet').value });
+      body.querySelector('.ret-msg').textContent = (r.result||{}).message || '完成'; loadAllPages();
+    };
+    return;
+  }
   body.innerHTML = '<p class="ret-meta">執行中…</p>';
   const r = await post(`/api/politics/${item.id}`, { sub });
   const res = r.result || {};
