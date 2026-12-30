@@ -131,9 +131,12 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
     for (const p of g.provinces.filter(p => p.factionId !== g.playerFactionId))
       for (const c of p.castles) { targets.push({ value: `castle:${c.id}`, label: `城：${p.name}・${c.name}` });
         for (const d of c.districts) targets.push({ value: `district:${d.id}`, label: `郡：${p.name}・${d.name}` }); }
-    const totalForces = g.retainers.filter(r => r.factionId === g.playerFactionId).reduce((a, r) => a + (r.forces || 0), 0);
+    const retainerForces = retainer.calculateAllForces(g);
+    const castleForces = territory.ownDistricts(g).reduce((a, { d }) => a + (d.garrison || 0), 0);
+    const peasantForces = m.units.filter(u => u.kind === '農兵').reduce((a, u) => a + (u.troops || 0), 0);
+    const totalForces = retainerForces + castleForces + peasantForces;
     return { title: '軍事', lines: [
-      `全勢力兵力 ${totalForces}`,
+      `全勢力兵力 ${totalForces}（家臣團 ${retainerForces}＋城兵 ${castleForces}＋農民兵 ${peasantForces}）`,
       `城兵上限合計 ${castleForcesCap(g)}（城等級×500）；軍糧 ${player(g).militarySupply}`,
       ...(m.units.length ? m.units.map(u => `${u.id} ${u.kind} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
       ...m.battles.slice(-5).map(b => `第${b.turn}回合 ${b.result}`)],
