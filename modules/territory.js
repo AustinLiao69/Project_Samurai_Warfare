@@ -113,7 +113,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
     return { title: '領國・郡城治理', lines: own.map(({ d, c }) =>
       `${c.name}（Lv${c.level}，城兵上限 ${c.level * 500}）・${d.name}（${d.type}郡）產出 ${districtOutput(d)}、年貢 ${Math.round(d.taxRate * 100)}%、民心 ${d.loyalty}` +
       `、設施 農${d.facilityLevels.agriculture}/商${d.facilityLevels.commerce}/軍${d.facilityLevels.military}` +
-      `${d.construction ? `、建造中剩${d.construction.monthsLeft}月` : ''}${d.holderId ? '、知行：' + (g.retainers.find(r=>r.id===d.holderId)||{}).name : ''}`),
+      `${d.construction ? `、建造中剩${d.construction.monthsLeft}月` : ''}${d.holderId ? '、知行：' + (g.retainers.find(r=>r.id===d.holderId)||{}).name : ''}、代官：${d.daikanId ? (g.retainers.find(r=>r.id===d.daikanId)||{}).name : '大眾臉文官'}`),
       actions: [
         { id: 'set_tax', label: '設定年貢率', fields: [
           { name: 'districtId', label: '郡', options: dOpts },
@@ -123,6 +123,11 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
           { name: 'category', label: '類別', options: Object.entries(FACILITIES).map(([k, v]) => ({ value: k, label: v.label })) }] },
         { id: 'grant', label: '授予知行（郡）', fields: [
           { name: 'territoryId', label: '郡', options: dOpts },
+          { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
+            .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
+        { id: 'pacify', label: '安撫民心（耗金100）', fields: [{ name: 'districtId', label: '郡', options: dOpts }] },
+        { id: 'assign_daikan', label: '更換代官', fields: [
+          { name: 'districtId', label: '郡', options: dOpts },
           { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
             .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
         { id: 'buy_supply', label: '購買軍糧（每單位1金）', fields: [{ name: 'amount', label: '數量', type: 'number', value: 100 }] },
@@ -137,4 +142,15 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       if (f.gold<amt) return fail('金不足'); f.gold-=amt; f.militarySupply=(f.militarySupply||0)+amt;
       return {success:true,implemented:true,message:`購買軍糧 ${amt}，金剩 ${f.gold}`} ; }
     if (id === 'revoke') return revokeTerritory(g, body.territoryId);
+    if (id === 'pacify') { const f=g.factions.find(x=>x.id===g.playerFactionId);
+      const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡');
+      if (f.gold<100) return fail('金不足'); f.gold-=100; found.d.loyalty=Math.min(100,found.d.loyalty+10);
+      return {success:true,implemented:true,message:`安撫${found.d.name}，民心${found.d.loyalty}`} ; }
+    if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
+      if(!found) return fail('找不到郡');
+      const dup=ownDistricts(g).find(({d})=>d.id!==body.districtId && d.daikanId===body.retainerId);
+      if (dup) return fail(`該家臣已是${dup.d.name}代官，不能重複`);
+      found.d.daikanId=body.retainerId;
+      const r=g.retainers.find(x=>x.id===body.retainerId);
+      return {success:true,implemented:true,message:`任命${r?r.name:''}為${found.d.name}代官`} ; }
     return fail('未知操作'); } };
