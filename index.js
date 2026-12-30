@@ -173,7 +173,7 @@ app.get('/api/info/:kind', (req, res) => {
   if (!requireGame(res)) return;
   switch (req.params.kind) {
     case 'faction': return res.json({ title: '勢力情報', factions: intelligence.factionInfo(game.data) });
-    case 'retainers': return res.json({ title: '武將情報', retainers: retainer.getAll(game.data) });
+    case 'retainers': { const f=game.data.factions.find(x=>x.id===game.data.playerFactionId)||{}; return res.json({ title: '武將情報', retainers: retainer.getAll(game.data), courtTitles:f.courtTitles||[], shogunateTitles:f.shogunateTitles||[] }); }
     case 'court': return res.json({ title: '朝廷情報', result: intelligence.courtInfo(game.data) });
     case 'shogunate': return res.json({ title: '幕府情報', result: intelligence.shogunateInfo(game.data) });
     default: return res.status(404).json({ success: false, message: '找不到該情報' });
@@ -185,7 +185,7 @@ const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel
   return { ...p, title, lines: title === '領國治理' ? p.lines : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
   action: (g, id, body) => territory.action(g, id, body) });
 const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
-  territory_finance: territoryView('領國財政', ['set_tax']),
+  territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
   territory_supply: territoryView('領國軍糧', ['buy_supply']),
   military, council, intelligence, postwar, faction, evaluation, work, diplomacy };
 app.get('/api/modules/:name', (req, res) => {
