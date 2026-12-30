@@ -125,6 +125,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
           { name: 'territoryId', label: '郡', options: dOpts },
           { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
             .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
+        { id: 'buy_supply', label: '購買軍糧（每單位1金）', fields: [{ name: 'amount', label: '數量', type: 'number', value: 100 }] },
         { id: 'revoke', label: '撤回知行（郡）', fields: [
           { name: 'territoryId', label: '郡', options: dOpts }] }],
       note: '年貢每月結算；高年貢降民心並累積叛亂風險；設施升級需建造月數。' }; },
@@ -132,5 +133,8 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
     if (id === 'set_tax') return setTaxRate(g, body.districtId, body.rate);
     if (id === 'upgrade') return upgradeFacility(g, body.districtId, body.category);
     if (id === 'grant') return grantTerritory(g, body.territoryId, body.retainerId);
+    if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
+      if (f.gold<amt) return fail('金不足'); f.gold-=amt; f.militarySupply=(f.militarySupply||0)+amt;
+      return {success:true,implemented:true,message:`購買軍糧 ${amt}，金剩 ${f.gold}`} ; }
     if (id === 'revoke') return revokeTerritory(g, body.territoryId);
     return fail('未知操作'); } };
