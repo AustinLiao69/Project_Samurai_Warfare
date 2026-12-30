@@ -141,11 +141,13 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
           { name: 'targetRetainerId', label: '自家家臣',
             options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
               .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
+        { id: 'report', label: '情報彙報', fields: [] },
         { id: 'counter', label: '設置防諜網（耗金200）', fields: [] },
         { id: 'agency', label: '升級情報府（耗金500）', fields: [] },
         { id: 'hire', label: '雇用浪人忍者（耗金300，一次性）', fields: [] }],
       note: '刺探情報有假情報機率；任務需回合數，期間忍者不可再派遣。' }; },
   action(g, id, body) { const i = ensure(g); const f = g.factions.find(x => x.id === g.playerFactionId);
+    if (id === 'report') return { success:true, implemented:true, message:`忍者 ${i.ninjas.length} 名、任務 ${i.missions?i.missions.length:0} 件、防諜 ${i.counterLevel||0}、情報府 Lv${i.agencyLevel||1}` };
     if (id === 'dispatch') return dispatch(g, { ...body, targetRetainerId: body.targetRetainerId || null });
     if (id === 'probe_impression') {
       const ninja = i.ninjas.find(n => n.id === body.ninjaId);
