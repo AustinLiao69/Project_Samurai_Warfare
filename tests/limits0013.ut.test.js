@@ -8,3 +8,5 @@ const retainer=require('../modules/retainer');
 test('官職欄位紀錄',()=>{const x=g(); x.factions[0].courtTitles=['彈正忠']; const r=retainer.assignRole(x,'a','彈正忠'); assert.equal(r.success,true); assert.equal(x.retainers[1].title,'彈正忠');});
 
 test('解除代官',()=>{const x=g(); territory.action(x,'assign_daikan',{districtId:'d1',retainerId:'a'}); const r=territory.action(x,'dismiss_daikan',{districtId:'d1'}); assert.equal(r.success,true);});
+
+test('同郡不可任命不同代官',()=>{const x=g(); x.retainers.push({id:'b',name:'乙',rank:'直臣',factionId:'oda',abilities:{politics:50}}); territory.action(x,'assign_daikan',{districtId:'d1',retainerId:'a'}); const r=territory.action(x,'assign_daikan',{districtId:'d1',retainerId:'b'}); assert.equal(r.success,false);});
