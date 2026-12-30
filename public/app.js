@@ -134,7 +134,7 @@ function buildPolitics() {
     subBox.className = 'sub'; subBox.hidden = true;
     const addBtn = (label, fn) => { const b=document.createElement('button'); b.textContent=label; b.onclick=fn; subBox.appendChild(b); };
     ids.forEach(id => { const item = byId[id]; if (item) addBtn(item.label, () => openPoliticsPage(item)); });
-    if (name === '勘定奉行') addBtn('領國財政', () => { goToPage('page-territory'); openModulePanel('territory'); });
+    if (name === '勘定奉行') addBtn('領國財政', () => { goToPage('page-territory_finance'); openModulePanel('territory_finance'); });
     if (name === '軍奉行') addBtn('軍事', () => { goToPage('page-military'); openModulePanel('military'); });
     if (name === '目付') { addBtn('忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); });
       addBtn('領國', () => { goToPage('page-territory'); openModulePanel('territory'); });
@@ -144,7 +144,7 @@ function buildPolitics() {
       addBtn('幕府情報', () => runCommand('shogunate_info'));
  }
     if (name === '取次') addBtn('外交', () => { goToPage('page-diplomacy'); openModulePanel('diplomacy'); });
-    if (name === '兵糧奉行') addBtn('領國軍糧', () => { goToPage('page-territory'); openModulePanel('territory'); });
+    if (name === '兵糧奉行') addBtn('領國軍糧', () => { goToPage('page-territory_supply'); openModulePanel('territory_supply'); });
     head.onclick = () => { subBox.hidden = !subBox.hidden; };
     box.append(head, subBox);
   });
@@ -337,7 +337,7 @@ function buildPages() {
   MODULE_BUTTONS.forEach(([name, label]) => {
     const sec = document.createElement('section');
     sec.className = 'page module-page'; sec.id = 'page-' + name;
-    sec.innerHTML =       `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name==='territory'?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
+    sec.innerHTML =       `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
     sec.innerHTML = sec.innerHTML.replace('<h2', '<button class="back-home">← 回評定間</button><h2');
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
     pages.appendChild(sec);
@@ -471,7 +471,7 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
+const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國治理'], ['territory_finance', '領國財政'], ['territory_supply', '領國軍糧'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
@@ -499,7 +499,7 @@ async function openModulePanel(name, message) {
 }
 function renderModulePanel(name, panel, message) {
   const el = $('#page-' + name);
-  el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name==='territory'?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+  el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
