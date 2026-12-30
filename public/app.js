@@ -157,7 +157,7 @@ function ensurePage(id, title) {
   el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => goToPage('page-home');
-  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
@@ -459,7 +459,7 @@ function renderRetainerPanel(message) {
       renderRetainerPanel(r.message);
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
@@ -527,10 +527,10 @@ function renderModulePanel(name, panel, message) {
     if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
-    renderModulePanel(name, r.panel || panel); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
+    renderModulePanel(name, r.panel || panel); goToPage(el.id); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
