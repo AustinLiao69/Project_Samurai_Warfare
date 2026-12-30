@@ -154,9 +154,11 @@ const POLITICS_PAGE = { assign_role: 'retainer', manage_retainers: 'retainer',
 function ensurePage(id, title) {
   let el = document.getElementById(id);
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
-  el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><div class="sub-body"></div>';
+  el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
     el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
@@ -458,6 +460,7 @@ function renderRetainerPanel(message) {
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
     el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
@@ -507,12 +510,12 @@ function renderModulePanel(name, panel, message) {
   el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
-    panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
+    panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3 class="form-toggle" style="cursor:pointer">${a.label} ▸</h3><div class="form-body" hidden>` +
       a.fields.map(f => f.options
         ? `<label>${f.label}<select name="${f.name}">` +
           f.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('') + '</select></label>'
         : `<label>${f.label}<input name="${f.name}" ${f.type ? `type="${f.type}"` : ''} ${f.value != null ? `value="${f.value}"` : ''}></label>`).join('') +
-      '<button type="submit">下一步</button><button type="button" class="wizard-cancel">取消</button></form>').join('');
+      '<button type="submit">下一步</button><button type="button" class="wizard-cancel">取消</button></div></form>').join('');
   el.querySelectorAll('.mod-form').forEach(form => form.onsubmit = async (e) => {
     e.preventDefault();
     const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
@@ -528,6 +531,7 @@ function renderModulePanel(name, panel, message) {
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
+  el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
     const m = li.textContent.match(/・(.+?郡)/); if (!m) return;
     el.querySelectorAll('select').forEach(sel => { [...sel.options].forEach(o => { if (o.textContent.includes(m[1])) sel.value=o.value; }); });
@@ -572,3 +576,5 @@ async function openDevOptions() {
   document.querySelector('#dvCourtGo').onclick = () => msg('court_title', { title:dvCourt.value });
   document.querySelector('#dvShogGo').onclick = () => msg('shogunate_title', { title:dvShog.value });
 }
+
+document.addEventListener('click', e => { const o=document.getElementById('overlay'); if(o && e.target===o) o.hidden=true; });
