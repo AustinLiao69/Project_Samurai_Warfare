@@ -15,6 +15,7 @@ function panel(g) {
     actions: [{ id: 'gift', label: '贈禮', fields: [
       { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) },
       { name: 'gold', label: '金', type: 'number', value: 100 }] },
+    { id: 'alliance', label: '締結同盟（關係需60以上）', fields: [{ name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] },
     { id: 'envoy', label: '派遣使者', fields: [
       { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] }] };
 }
@@ -28,6 +29,9 @@ function act(g, action, body) {
     me.gold -= gold; d.relations[fid] = Math.min(100, d.relations[fid] + Math.floor(gold / 20));
     return { success: true, message: `贈禮 ${gold} 金，關係提升` };
   }
+  if (action === 'alliance') { if (d.relations[fid] < 60) return { success:false, message:'關係不足60，無法同盟' };
+    d.alliances = d.alliances || []; if (!d.alliances.includes(fid)) d.alliances.push(fid);
+    return { success:true, message:'同盟締結' }; }
   if (action === 'envoy') { d.relations[fid] = Math.min(100, d.relations[fid] + 5);
     return { success: true, message: '使者已派遣，關係小幅提升' }; }
   return { success: false, message: '未知外交操作' };
