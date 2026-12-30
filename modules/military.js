@@ -47,6 +47,38 @@ function deploy(g, { commanderId, viceId, route, costShareHouse }) { // FR-MIL-0
 }
 function power(troops, evalMilitary, morale) {
   return troops * (0.5 + (evalMilitary || 50) / 100) * ((morale == null ? 80 : morale) / 100); }
+function winRateLabel(atk, def) { const rate = atk + def > 0 ? atk / (atk + def) : 0;
+  return rate >= 0.65 ? '優勢' : rate >= 0.45 ? '均勢' : '劣勢'; }
+function findTarget(g, targetType, targetId) {
+  let province = null, castle = null, district = null;
+  for (const p of g.provinces) for (const c of p.castles) {
+    if (targetType === 'castle' && c.id === targetId) { castle = c; province = p; }
+    for (const d of c.districts) if (targetType === 'district' && d.id === targetId) {
+      district = d; castle = c; province = p; } }
+  return { province, castle, district }; }
+function estimateBattle(g, { unitId, targetType, targetId, mode }) {
+  const m = ensure(g); const unit = m.units.find(u => u.id === unitId);
+  if (!unit) return fail('找不到出兵單位，請先出兵/召集');
+  const { province, castle, district } = findTarget(g, targetType, targetId);
+  if (!province) return fail('找不到攻擊目標');
+  if (province.factionId === g.playerFactionId) return fail('不可攻擊自家領地');
+  const cmd = g.retainers.find(r => r.id === unit.commanderId) ||
+    g.retainers.find(r => r.id === player(g).daimyoId);
+  const vice = g.retainers.find(r => r.id === unit.viceId);
+  const enemy = g.retainers.find(r => r.id === province.holderId);
+  const defenderEval = enemy && enemy.eval ? enemy.eval.military : 60;
+  const defenderTroops = targetType === 'district' ? district.garrison
+    : castle.level * 500 + castle.districts.reduce((sum, d) => sum + d.garrison, 0);
+  const targetName = targetType === 'district' ? district.name : castle.name;
+  let atk = power(unit.troops, cmd.eval && cmd.eval.military, unit.morale);
+  if (vice) atk *= 1.05;
+  let def = power(defenderTroops, defenderEval, 80) * (targetType === 'castle' ? 1.5 : 1);
+  if (unit.route === '迂迴') def *= 0.95;
+  if (targetType === 'castle' && mode === 'siege') def *= 0.8;
+  const label = winRateLabel(atk, def);
+  return { success: true, implemented: true, winRateLabel: label, targetName,
+    message: `戰前評定：攻擊${targetName}勝率${label}（我軍 ${unit.troops} 人對守軍 ${defenderTroops} 人${vice ? '，副將' + vice.name + '助陣' : ''}${unit.route ? '，路線' + unit.route : ''}）` };
+}
 function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
   const m = ensure(g); const unit = m.units.find(u => u.id === unitId);
   if (!unit) return fail('找不到出兵單位，請先出兵/召集');
@@ -65,6 +97,7 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
   if (targetType === 'district') { targetName = district.name; defenderTroops = district.garrison; }
   else { targetName = castle.name;
     defenderTroops = castle.level * 500 + castle.districts.reduce((s, d) => s + d.garrison, 0); }
+  const est = estimateBattle(g, { unitId, targetType, targetId, mode });
   const atk = power(unit.troops, cmd.eval && cmd.eval.military, unit.morale);
   const def = power(defenderTroops, defenderEval, 80) * (targetType === 'castle' ? 1.5 : 1);
   let result, captured = false; const layers = [];
@@ -89,8 +122,9 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
     result = `${targetType === 'castle' ? '攻城' : '野戰'}${targetName}：${captured ? '勝利，佔領' : '敗退'}，我軍損失 ${losses} 人，士氣 ${unit.morale}`;
     evaluation.recordAction(g, cmd.id, 'military', captured);
   }
+  result = `戰前評定勝率${est.winRateLabel}。` + result;
   const record = { turn: g.currentTurn, unitId, targetType, targetId, mode: mode || 'field',
-    captured, result, layers };
+    captured, result, layers, winRateLabel: est.winRateLabel };
   m.battles.push(record);
   if (captured) { // 佔領 → 待處置（0009），先記錄不直接改領地歸屬細則
     g.pendingPostWar = g.pendingPostWar || [];
@@ -122,7 +156,7 @@ function upkeep(g) { // FR-MIL-008/009/011：軍糧消耗、士氣恢復、農�
   return { success: true, implemented: true,
     message: notes.length ? notes.join('；') : '軍事結算完成（軍糧/士氣）' };
 }
-module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deploy, battle, upkeep,
+module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deploy, battle, upkeep, estimateBattle, winRateLabel,
   castleForcesCap, ensure,
   panel(g) { const m = ensure(g);
     const leaders = g.retainers.filter(r => r.factionId === g.playerFactionId &&
@@ -148,14 +182,20 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
           { name: 'viceId', label: '副將', options: leaders.map(r => ({ value: r.id, label: r.name })) },
           { name: 'route', label: '進軍路線', options: [{value:'直進',label:'直進'},{value:'迂迴',label:'迂迴'}] },
           { name: 'costShareHouse', label: '本家軍費分擔比例（0–1）', type: 'number', value: 1 }] },
+        { id: 'estimate', label: '戰前評定（文字勝率）', fields: [
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.kind}${u.troops}人` })) },
+          { name: 'target', label: '目標', options: targets },
+          { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] },
         { id: 'battle', label: '攻擊（野戰/圍城/攻城）', fields: [
           { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.id} ${u.kind}${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
-      note: '戰前評定：勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
+      note: '戰前評定：依兵力、主副將能力、士氣、路線與城防計算，勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
   action(g, id, body) {
     if (id === 'recruit') return recruitPeasants(g, body.districtId);
     if (id === 'deploy') return deploy(g, body);
+    if (id === 'estimate') { const [targetType, targetId] = String(body.target || '').split(':');
+      return estimateBattle(g, { unitId: body.unitId, targetType, targetId, mode: body.mode }); }
     if (id === 'battle') { const [targetType, targetId] = String(body.target || '').split(':');
       return battle(g, { unitId: body.unitId, targetType, targetId, mode: body.mode }); }
     return fail('未知操作'); } };

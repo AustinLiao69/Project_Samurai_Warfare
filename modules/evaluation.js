@@ -34,10 +34,14 @@ function recordAction(g, retainerId, dim, success) {
   const count = st[countKey], rate = count ? st[successKey] / count : 0;
   let target = gradeIndex(r.eval[dim]);
   for (let i = 1; i <= 5; i++) if (count >= THRESHOLDS[i].count && rate >= THRESHOLDS[i].rate) target = Math.max(target, i);
+  r.growth = r.growth || [];
+  r.growth.push(`第${g.currentTurn || 1}回合 ${DIM_LABEL[dim]}${success ? '成功' : '失敗'}`);
+  if (r.growth.length > 50) r.growth = r.growth.slice(-50);
   let narrative = null;
   if (target > gradeIndex(r.eval[dim])) {
     r.eval[dim] = Math.round(target * 17 + 8); // 提升到新等級中間值 FR-EVAL-005
     narrative = `${r.name}在${DIM_LABEL[dim]}方面${WORDS[dim][target]}，眾人刮目相看。`;
+    r.growth.push(`第${g.currentTurn || 1}回合 ${narrative}`);
   }
   return { success: true, implemented: true, narrative,
     message: narrative || `${r.name}${DIM_LABEL[dim]}評價：${word(dim, r.eval[dim])}` };

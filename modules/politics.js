@@ -1,6 +1,7 @@
 'use strict';
 // 政務補完（0002 核心政務）：施行法令、視察地方（事件池）、舉行典禮。
 const intrigue = require('./intrigue');
+const evaluation = require('./evaluation');
 const fail = m => ({ success: false, implemented: true, message: m });
 const LAWS = {
   '樂市樂座': { cost: 300, desc: '廢除座的特權，商業郡產能+10、民心+3',
@@ -22,11 +23,21 @@ const CEREMONIES = {
   '接見使節': { cost: 120, desc: '接見朝廷／幕府使節，威望提升（情報府經驗）', agency: true },
 };
 const INSPECT_EVENTS = [
-  { name: '農民邀請', text: '農民獻上新米款待，民心提升', morale: 5 },
-  { name: '陳情', text: '百姓陳情稅負，大名減免部分，民心提升、金錢減少', morale: 6, gold: -100 },
-  { name: '賞賜請求', text: '地方豪族請求賞賜，賜金安撫', gold: -150, morale: 3 },
-  { name: '遇匪', text: '巡視途中遇山賊，擊退之，駐兵威望提升', garrison: 30 },
-  { name: '豐收吉兆', text: '田地豐收在望，農業產能提升', output: 5 },
+  { name: '農民邀請', text: '農民獻上新米款待', choices: [
+    { label: '接受款待', desc: '與民同樂，民心提升', morale: 5, loyalty: 1, intel: 1 },
+    { label: '婉拒賞賜農民', desc: '耗金賞賜，民心大升', morale: 8, gold: -80, loyalty: 2, intel: 1 }] },
+  { name: '陳情', text: '百姓陳情稅負過重', choices: [
+    { label: '減免稅負', desc: '減免部分稅負，民心提升、金錢減少', morale: 6, gold: -100, loyalty: 1, intel: 2 },
+    { label: '維持稅負', desc: '維持稅負，民心下降', morale: -4, loyalty: -1, intel: 1 }] },
+  { name: '賞賜請求', text: '地方豪族請求賞賜', choices: [
+    { label: '賜金安撫', desc: '賜金安撫，民心提升', gold: -150, morale: 3, loyalty: 2, intel: 1 },
+    { label: '拒絕賞賜', desc: '拒絕請求，民心下降', morale: -3, loyalty: -1, intel: 2 }] },
+  { name: '遇匪', text: '巡視途中遇山賊', choices: [
+    { label: '出兵擊退', desc: '擊退山賊，駐兵威望提升', garrison: 30, morale: 2, loyalty: 1, intel: 2 },
+    { label: '招安山賊', desc: '招安為鄉勇，駐兵增加、民心略降', garrison: 50, morale: -2, gold: -50, intel: 3 }] },
+  { name: '豐收吉兆', text: '田地豐收在望', choices: [
+    { label: '舉行豐收祭', desc: '農業產能與民心提升', output: 5, morale: 3, loyalty: 1, intel: 1 },
+    { label: '增收年貢', desc: '趁豐收增收，產能提升、民心下降', output: 8, morale: -4, gold: 100, intel: 1 }] },
 ];
 const clamp = v => Math.max(0, Math.min(100, v));
 function ownDistricts(g) {
@@ -52,31 +63,60 @@ function applyLaw(g, lawName) {
   f.gold -= law.cost; law.apply(g, f); p.laws.push(lawName);
   return { success: true, implemented: true, message: `施行「${lawName}」：${law.desc}` };
 }
-function inspect(g, districtId, opts={}) { const companion=g.retainers.find(r=>r.id===opts.companionId); const bonus=companion?Math.round(((companion.eval||{}).politics||50)/25):0;
+function inspect(g, districtId, opts={}) {
   const p = ensure(g), f = faction(g);
   const districts = ownDistricts(g);
-  const d = districts.find(x => x.id === districtId) || districts[p.inspections % districts.length];
-  p.seed = (p.seed * 1103515245 + 12345) % 2147483648;
-  const ev = INSPECT_EVENTS[p.seed % INSPECT_EVENTS.length];
-  p.inspections++;
-  if (ev.morale) d.loyalty = clamp(d.loyalty + ev.morale + bonus); if(opts.choice==='減免') d.loyalty=clamp(d.loyalty+3);
-  if (ev.gold) f.gold = Math.max(0, f.gold + ev.gold);
-  if (ev.garrison) d.garrison += ev.garrison;
-  if (ev.output) d.output += ev.output;
-  return { success: true, implemented: true,
-    message: `視察${d.name}${companion?'（隨行'+companion.name+'）':''}${opts.choice?'裁決：'+opts.choice+' ':''}（民心 ${d.loyalty}、產能 ${d.output}、駐兵 ${d.garrison}）：【${ev.name}】${ev.text}` };
+  if (!districts.length) return fail('尚無自家郡可視察');
+  const pending = p.pendingInspection || null;
+  let d, companion, ev;
+  if (opts.choice && pending) {
+    d = districts.find(x => x.id === pending.districtId);
+    companion = g.retainers.find(r => r.id === pending.companionId);
+    ev = INSPECT_EVENTS.find(x => x.name === pending.eventName);
+  }
+  if (!d) d = districts.find(x => x.id === districtId) || districts[p.inspections % districts.length];
+  if (!companion) companion = g.retainers.find(r => r.id === opts.companionId);
+  if (!ev) { p.seed = (p.seed * 1103515245 + 12345) % 2147483648; ev = INSPECT_EVENTS[p.seed % INSPECT_EVENTS.length]; }
+  const bonus = companion ? Math.round(((companion.eval || {}).politics || 50) / 25) : 0;
+  if (!opts.choice) {
+    p.pendingInspection = { districtId: d.id, companionId: companion ? companion.id : null, eventName: ev.name };
+    return { success: true, implemented: true, needsChoice: true,
+      districtId: d.id, districtName: d.name, companionId: companion ? companion.id : null,
+      event: { name: ev.name, text: ev.text },
+      choices: ev.choices.map(c => ({ label: c.label, desc: c.desc })),
+      message: `視察${d.name}${companion ? '（隨行' + companion.name + '）' : ''}：【${ev.name}】${ev.text}，請裁決` };
+  }
+  const choice = ev.choices.find(c => c.label === opts.choice || c.label.startsWith(opts.choice)) || ev.choices[0];
+  p.pendingInspection = null; p.inspections++;
+  const moraleDelta = (choice.morale || 0) + (choice.morale > 0 ? bonus : 0);
+  d.loyalty = clamp(d.loyalty + moraleDelta);
+  if (choice.gold) f.gold = Math.max(0, f.gold + choice.gold);
+  if (choice.garrison) d.garrison += choice.garrison;
+  if (choice.output) d.output += choice.output;
+  let loyaltyDelta = 0;
+  if (companion && choice.loyalty) { loyaltyDelta = choice.loyalty; intrigue.applyLoyaltyDelta(g, companion.id, loyaltyDelta, '視察裁決'); }
+  const intelDelta = choice.intel || 0; p.intel = (p.intel || 0) + intelDelta;
+  if (companion) evaluation.recordAction(g, companion.id, 'politics', moraleDelta >= 0);
+  const fmt = v => (v > 0 ? '+' : '') + v;
+  return { success: true, implemented: true, needsChoice: false, event: { name: ev.name, text: ev.text },
+    choice: choice.label, changes: { morale: moraleDelta, loyalty: loyaltyDelta, intel: intelDelta },
+    message: `視察${d.name}${companion ? '（隨行' + companion.name + '）' : ''}裁決：${choice.label} 【${ev.name}】${choice.desc}｜民心變化 ${fmt(moraleDelta)}（現 ${d.loyalty}）｜忠誠變化 ${fmt(loyaltyDelta)}｜情報變化 ${fmt(intelDelta)}` };
 }
 function ceremony(g, kind, opts={}) { const host=g.retainers.find(r=>r.id===opts.hostId); const scale=opts.scale==='大'?2:opts.scale==='小'?0.5:1;
   const p = ensure(g), f = faction(g), c = CEREMONIES[kind];
   if (!c) return fail(`典禮須為 ${Object.keys(CEREMONIES).join('／')}`);
   const cost=Math.round(c.cost*scale); if (f.gold < cost) return fail(`金錢不足（需 ${cost}，現有 ${f.gold}）`);
   f.gold -= cost; p.ceremonies++;
-  if (c.loyalty) ownRetainers(g)
+  const hostBonus = host ? Math.round(((host.eval || {}).charisma || 50) / 25) : 0;
+  const loyaltyDelta = c.loyalty ? Math.max(1, Math.round(c.loyalty * scale)) + (hostBonus >= 3 ? 1 : 0) : 0;
+  if (loyaltyDelta) ownRetainers(g)
     .filter(r => !c.ranks || c.ranks.includes(r.rank))
-    .forEach(r => intrigue.applyLoyaltyDelta(g, r.id, c.loyalty, kind));
-  if (c.morale) ownDistricts(g).forEach(d => { d.loyalty = clamp(d.loyalty + c.morale); });
+    .forEach(r => intrigue.applyLoyaltyDelta(g, r.id, loyaltyDelta, kind));
+  const moraleDelta = c.morale ? Math.round(c.morale * scale) : 0;
+  if (moraleDelta) ownDistricts(g).forEach(d => { d.loyalty = clamp(d.loyalty + moraleDelta); });
+  if (host) evaluation.recordAction(g, host.id, 'charisma', true);
   if (c.agency) { g.intelligence = g.intelligence || { agencyLevel: 1 }; g.intelligence.agencyLevel = (g.intelligence.agencyLevel || 1) + 1; }
-  return { success: true, implemented: true, message: `舉行「${kind}」${host?'主持人'+host.name:''}規模${opts.scale||'中'}：${c.desc}` };
+  return { success: true, implemented: true, cost, loyaltyDelta, moraleDelta, message: `舉行「${kind}」${host?'主持人'+host.name+'（魅力加成）':''}規模${opts.scale||'中'}，耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}：${c.desc}` };
 }
 function abolishLaw(g,name){const p=ensure(g); if(!p.laws.includes(name)) return fail('該法令未施行'); p.laws=p.laws.filter(x=>x!==name); ownDistricts(g).forEach(d=>d.loyalty=clamp(d.loyalty-2)); return {success:true,implemented:true,message:`廢止「${name}」，民心略降`};}
 module.exports = { LAWS, CEREMONIES, INSPECT_EVENTS, applyLaw, inspect, ceremony, abolishLaw };
