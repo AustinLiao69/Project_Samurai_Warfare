@@ -167,10 +167,46 @@ function tree(gameData) {
     totalForces: calculateAllForces(gameData), appointRules: APPOINT_RULES, forceCap: FORCE_CAP };
 }
 
+// 配屬家臣（F001）：把直臣/浪人配屬至家臣團，或把已配屬且無下屬者調配至另一團。
+// 團長限宿老/家老/部將/侍大將（大名為本家、非家臣團）；職位與名額依 APPOINT_RULES。
+const GROUP_LEADER_RANKS = ['宿老', '家老', '部將', '侍大將'];
+function assignToGroup(gameData, { retainerId, leaderId, newRank } = {}) {
+  const target = getRetainer(gameData, retainerId);
+  const leader = getRetainer(gameData, leaderId);
+  if (!target) return fail('找不到該家臣');
+  if (!leader) return fail('找不到目標家臣團團長');
+  if (target.rank === '大名') return fail('大名不可配屬至家臣團');
+  if (leader.rank === '大名') return fail('大名為本家，不是家臣團；請選擇宿老／家老／部將／侍大將的家臣團');
+  if (!GROUP_LEADER_RANKS.includes(leader.rank)) return fail(`${leader.name}（${leader.rank}）沒有家臣團，不可配屬家臣`);
+  if (target.id === leader.id) return fail('不可把家臣配屬給自己');
+  if (target.factionId !== leader.factionId) return fail('不可配屬他勢力家臣');
+  if (isInSameChain(gameData, target.id, leader.id)) return fail(`不可把${target.name}配屬至其下屬${leader.name}的家臣團（組織循環）`);
+  const daimyo = daimyoOf(gameData);
+  const isDirect = target.superiorId === (daimyo && daimyo.id) && target.rank === '直臣';
+  const isRonin = target.rank === '浪人' && !target.superiorId;
+  const isAssigned = !isDirect && !isRonin;
+  if (isAssigned && subordinates(gameData, target.id).length) {
+    return fail(`${target.name}尚有下屬，須先解除其下屬或解除其家臣團後再調配`);
+  }
+  if (target.superiorId === leader.id && target.rank === newRank) {
+    return fail(`${target.name}已配屬至${leader.name}家臣團（${newRank}），不可重複配屬`);
+  }
+  const check = canAppoint(gameData, leader.id, newRank);
+  if (!check.ok) return fail(check.message);
+  const fromName = isAssigned && target.superiorId
+    ? (getRetainer(gameData, target.superiorId) || {}).name : null;
+  target.rank = newRank;
+  target.superiorId = leader.id;
+  target.currentForces = FORCE_CAP[newRank];
+  const verb = isAssigned ? '調配' : '配屬';
+  return ok(`已將${target.name}${fromName ? `自${fromName}家臣團` : ''}${verb}至${leader.name}家臣團（職位${newRank}，兵力 ${FORCE_CAP[newRank]}）`,
+    { retainer: publicRetainer(gameData, target) });
+}
+
 function merits(r){return r.merits||[]}
 module.exports = {
   label: LABEL, implemented: true, RANK, FORCE_CAP, APPOINT_RULES, LINEAGES,
-  getRetainer, getAll, tree, appoint, dismiss, setForces,
+  getRetainer, getAll, tree, appoint, dismiss, setForces, assignToGroup, GROUP_LEADER_RANKS,
   canAppoint: (g, s, r) => canAppoint(g, s, r).ok,
   groupTotalForces, calculateAllForces, maxGroupForces, isInSameChain,
   assignRole(gameData, retainerId, role, opts) { if(role==='解除奉行'){const r=getRetainer(gameData,retainerId); if(!r||!r.role) return fail(opts&&opts.sub==='官職'?'該家臣無官職':'該家臣無奉行職位'); const old=r.role; r.role=null; if(r.title===old) r.title=null; return ok(`解除${r.name}的${old}`);}

@@ -459,6 +459,9 @@ function renderRetainerPanel(message) {
   const ronin = retainerTree.ronin || [];
   const candidates = [...direct, ...ronin];
   const superiors = flat.filter(x => ['大名', '宿老', '家老', '部將', '侍大將'].includes(x.rank));
+  const leaders = flat.filter(x => ['宿老', '家老', '部將', '侍大將'].includes(x.rank));
+  const assignable = flat.filter(x => x.rank !== '大名' && !(x.children && x.children.length)).concat(ronin);
+  const supName = id => { const n = flat.find(x => x.id === id); return n ? n.name : ''; };
   const el = $('#page-retainer');
   el.innerHTML = '<div class="page-banner banner-retainer">家臣團</div><button class="back-home">← 回評定間</button>' +
     '';
@@ -483,6 +486,16 @@ function renderRetainerPanel(message) {
     '</select></label>' +
     '<label>職位<select id="fdRank"><option value="家老">家老</option><option value="宿老">宿老</option></select></label>' +
     '<button type="submit">成立家臣團</button></form>' +
+    '<form id="assignForm" class="ret-form"><h3>配屬家臣</h3>' +
+    '<label>家臣（直臣／浪人／可調配者）<select id="asCandidate">' +
+      assignable.map(x => `<option value="${x.id}">${x.name}（${x.rank}${x.superiorId ? '・現屬' + supName(x.superiorId) : ''}）</option>`).join('') +
+    '</select></label>' +
+    '<label>目標家臣團（團長）<select id="asLeader">' +
+      leaders.map(x => `<option value="${x.id}">${x.name}家臣團（${x.rank}・團總兵力 ${x.groupForces}）</option>`).join('') +
+    '</select></label>' +
+    '<label>職位<select id="asRank"></select></label>' +
+    '<button type="submit">配屬</button>' +
+    '<p class="ret-meta">直臣／浪人配屬入團；已配屬且無下屬者可調配至另一團。名額與職位依團長階級。</p></form>' +
     '<form id="appointForm" class="ret-form"><h3>任命</h3>' +
     '<label>家臣（直臣/浪人）<select id="apCandidate">' +
       candidates.map(x => `<option value="${x.id}">${x.name}（${x.rank}・${x.lineage}）</option>`).join('') +
@@ -517,6 +530,26 @@ function renderRetainerPanel(message) {
     if (r.tree) retainerTree = r.tree;
     renderRetainerPanel(r.message);
   };
+  const asLeader = $('#asLeader'), asRank = $('#asRank');
+  const fillAssignRanks = () => {
+    const leader = leaders.find(x => x.id === asLeader.value);
+    const ranks = leader ? Object.keys(retainerTree.appointRules[leader.rank] || {}).filter(k => !k.startsWith('_')) : [];
+    asRank.innerHTML = ranks.map(rk => `<option value="${rk}">${rk}（兵力 ${retainerTree.forceCap[rk]}）</option>`).join('');
+  };
+  if (asLeader) { asLeader.onchange = fillAssignRanks; fillAssignRanks(); }
+  const assignForm = $('#assignForm');
+  if (assignForm) assignForm.onsubmit = (e) => {
+    e.preventDefault();
+    const cand = assignable.find(x => x.id === $('#asCandidate').value);
+    const leader = leaders.find(x => x.id === asLeader.value);
+    if (!cand || !leader) return showDialog('配屬家臣', '<p>請選擇家臣與目標家臣團。</p>');
+    confirmDialog('配屬家臣', `將${cand.name}配屬至${leader.name}家臣團（職位${asRank.value}），確定嗎？`, async () => {
+      const r = await post('/api/retainers/assign-group',
+        { retainerId: cand.id, leaderId: leader.id, newRank: asRank.value });
+      if (r.tree) retainerTree = r.tree;
+      renderRetainerPanel(r.message);
+    });
+  };
   document.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () =>
     confirmDialog('解除任命', '解除後本人與其下屬回收為直臣，確定嗎？', async () => {
       const r = await post('/api/retainers/dismiss',
@@ -542,6 +575,7 @@ function renderRetainerPanel(message) {
       if (ids.has(n.dataset.node)) n.hidden = open || Number(n.dataset.depth) > parent.depth + 1;
     });
   });
+  if (message) showDialog('家臣團', `<p>${message}</p>`);
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
