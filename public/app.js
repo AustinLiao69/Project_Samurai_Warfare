@@ -31,7 +31,7 @@ function confirmDialog(title, text, onYes) {
 async function init() {
   const menu = await api('/api/menu');
   politicsMenu = menu.politicsMenu; commandBar = menu.commandBar;
-  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-home','評定間'],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
+  const mb = document.getElementById('mapBack'); if (mb) mb.onclick = () => goToPage('page-home'); [['page-home','banner-retainer','評定間'],['page-retainer','banner-retainer','家臣團'],['page-map','banner-map','全國地圖']].forEach(([id,cls,label])=>{const el=document.getElementById(id); if(el && !el.querySelector('.page-banner')){const d=document.createElement('div'); d.className='page-banner '+cls; d.textContent=label; el.prepend(d);}});
   buildPolitics(); buildCommandBar(); buildModuleMenu(); buildPages(); watchPageScroll();
   if (menu.snapshot.inGame) enterGame(menu.snapshot, (await api('/api/game/state')).map);
 }
@@ -282,7 +282,7 @@ function buildPages() {
   MODULE_BUTTONS.forEach(([name, label]) => {
     const sec = document.createElement('section');
     sec.className = 'page module-page'; sec.id = 'page-' + name;
-    sec.innerHTML =       `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
+    sec.innerHTML =       `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name==='territory'?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
     sec.innerHTML = sec.innerHTML.replace('<h2', '<button class="back-home">← 回主頁面</button><h2');
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
     pages.appendChild(sec);
@@ -410,11 +410,13 @@ function buildModuleMenu() {
     });
     { const b = document.createElement('button'); b.textContent = '家臣團';
       b.onclick = () => { goToPage('page-retainer'); openRetainerPanel(); }; karo.appendChild(b); }
+    { const b = document.createElement('button'); b.textContent = '戰後處置';
+      b.onclick = () => { goToPage('page-postwar'); openModulePanel('postwar'); }; karo.appendChild(b); }
     { const b = document.createElement('button'); b.textContent = '工作分配';
       b.onclick = () => { goToPage('page-work'); openModulePanel('work'); }; karo.appendChild(b); }
   }
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
-  HOME_BUTTONS.filter(([name]) => name !== 'work').forEach(([name, label]) => {
+  HOME_BUTTONS.filter(([name]) => !['work','postwar'].includes(name)).forEach(([name, label]) => {
     const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
   });
@@ -426,7 +428,7 @@ async function openModulePanel(name, message) {
 }
 function renderModulePanel(name, panel, message) {
   const el = $('#page-' + name);
-  el.innerHTML = `<div class="page-banner ${['military','intelligence'].includes(name)?'banner-battle':name==='territory'?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回主頁面</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
+  el.innerHTML = `<div class="page-banner ${name==='military'?'banner-army':name==='intelligence'?'banner-ninja':name==='territory'?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回主頁面</button>` + (message ? `<p class="ret-msg" role="status">${message}</p>` : '') +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3>${a.label}</h3>` +
