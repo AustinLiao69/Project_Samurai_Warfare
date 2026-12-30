@@ -130,6 +130,17 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
           { name: 'districtId', label: '郡', options: dOpts },
           { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
             .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
+        { id: 'policy', label: '郡政方針', fields: [{ name: 'districtId', label: '郡', options: dOpts },
+          { name: 'policy', label: '方針', options: ['農業','商業','軍事','民心'].map(x=>({value:x,label:x})) }] },
+        { id: 'project', label: '長期工程（治水/開墾/築城）', fields: [{ name: 'districtId', label: '郡', options: dOpts },
+          { name: 'kind', label: '工程', options: ['治水','開墾','築城'].map(x=>({value:x,label:x})) }] },
+        { id: 'lawsuit', label: '訴訟裁決', fields: [{ name: 'districtId', label: '郡', options: dOpts },
+          { name: 'verdict', label: '裁決', options: ['偏袒農民','偏袒商人','公正裁決'].map(x=>({value:x,label:x})) }] },
+        { id: 'market', label: '市場/關所管理', fields: [{ name: 'districtId', label: '郡', options: dOpts },
+          { name: 'kind', label: '措施', options: ['開設市場','廢止關所','設置關所'].map(x=>({value:x,label:x})) }] },
+        { id: 'temple', label: '寺社保護', fields: [{ name: 'districtId', label: '郡', options: dOpts }] },
+        { id: 'survey', label: '檢地', fields: [{ name: 'districtId', label: '郡', options: dOpts }] },
+        { id: 'daikan_review', label: '代官考核', fields: [{ name: 'districtId', label: '郡', options: dOpts }] },
         { id: 'buy_supply', label: '購買軍糧（每單位1金）', fields: [{ name: 'amount', label: '數量', type: 'number', value: 100 }] },
         { id: 'revoke', label: '撤回知行（郡）', fields: [
           { name: 'territoryId', label: '郡', options: dOpts }] }],
@@ -153,4 +164,23 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       found.d.daikanId=body.retainerId;
       const r=g.retainers.find(x=>x.id===body.retainerId);
       return {success:true,implemented:true,message:`任命${r?r.name:''}為${found.d.name}代官`} ; }
+    if (['policy','project','lawsuit','market','temple','survey','daikan_review'].includes(id)) {
+      const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡');
+      const d=found.d; const f=g.factions.find(x=>x.id===g.playerFactionId);
+      const daikan=d.daikanId?g.retainers.find(x=>x.id===d.daikanId):null;
+      const ability=daikan?daikan.abilities.politics:40;
+      if (id==='policy') { d.policy=body.policy; return {success:true,implemented:true,message:`${d.name}方針：${body.policy}（代官${daikan?daikan.name:'大眾臉文官'}執行）`}; }
+      if (id==='project') { if(f.gold<200) return fail('金不足'); f.gold-=200; d.project={kind:body.kind,progress:Math.round(ability/2)};
+        return {success:true,implemented:true,message:`${d.name}${body.kind}開工，進度${d.project.progress}%`}; }
+      if (id==='lawsuit') { d.loyalty=Math.min(100,d.loyalty+(body.verdict==='公正裁決'?5:2));
+        return {success:true,implemented:true,message:`${d.name}訴訟：${body.verdict}，民心${d.loyalty}`}; }
+      if (id==='market') { if(body.kind==='開設市場'){f.gold+=100;} if(body.kind==='廢止關所'){d.loyalty=Math.min(100,d.loyalty+5);}
+        if(body.kind==='設置關所'){f.gold+=150; d.loyalty=Math.max(0,d.loyalty-5);}
+        return {success:true,implemented:true,message:`${d.name}${body.kind}完成，金${f.gold}民心${d.loyalty}`}; }
+      if (id==='temple') { if(f.gold<50) return fail('金不足'); f.gold-=50; d.loyalty=Math.min(100,d.loyalty+8); d.ikkiRisk=0;
+        return {success:true,implemented:true,message:`保護${d.name}寺社，民心${d.loyalty}，一揆風險清除`}; }
+      if (id==='survey') { d.survey=(d.survey||0)+25; return {success:true,implemented:true,message:`${d.name}檢地進度${d.survey}%`}; }
+      if (id==='daikan_review') { const q=ability>=70?'優秀':ability>=50?'普通':'待加強';
+        return {success:true,implemented:true,message:`${d.name}代官${daikan?daikan.name:'大眾臉文官'}考核：${q}（政治${ability}）`}; }
+    }
     return fail('未知操作'); } };
