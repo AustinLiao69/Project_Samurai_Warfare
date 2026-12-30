@@ -186,7 +186,9 @@ const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel
 const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
   territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
   territory_supply: territoryView('領國軍糧', ['buy_supply','transport','requisition']),
-  military, council, intelligence, postwar, faction, evaluation, work, diplomacy };
+  military, battle_report: { panel: g => military.battleReportPanel(g),
+    action: () => ({ success: false, implemented: true, message: '戰報為彙整頁，無可執行操作' }) },
+  council, intelligence, postwar, faction, evaluation, work, diplomacy };
 app.get('/api/modules/:name', (req, res) => {
   if (!requireGame(res)) return;
   const m = MODULES[req.params.name];

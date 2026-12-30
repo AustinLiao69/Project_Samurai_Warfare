@@ -12,6 +12,8 @@ function ensure(g) {
   g.military = g.military || { units: [], battles: [], seq: 0 };
   g.military.units = g.military.units || []; g.military.battles = g.military.battles || [];
   g.military.seq = g.military.seq || 0;
+  // 戰報流水號（0014 BattleRecord.id）：舊存檔以既有戰報筆數補預設
+  if (g.military.battleSeq == null) g.military.battleSeq = g.military.battles.length;
   // 舊存檔遷移：g.armies（地圖標示）併入 military.units 後刪除，軍勢只留單軌（0014）
   if (Array.isArray(g.armies)) {
     for (const a of g.armies) if (!g.military.units.some(u => u.id === a.id))
@@ -115,7 +117,7 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
   const est = estimateBattle(g, { unitId, targetType, targetId, mode });
   const atk = power(unit.troops, cmd.eval && cmd.eval.military, unit.morale);
   const def = power(defenderTroops, defenderEval, 80) * (targetType === 'castle' ? 1.5 : 1);
-  let result, captured = false; const layers = [];
+  let result, captured = false, losses = 0; const layers = [];
   if (targetType === 'castle' && mode === 'siege') { // 圍城：自動消耗守方軍糧
     const drain = Math.round(200 * (0.5 + (cmd.eval.politics || 50) / 100));
     castle.siegeSupply = (castle.siegeSupply == null ? defenderTroops : castle.siegeSupply) - drain;
@@ -132,15 +134,17 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
       captured = remaining > 0;
     } else captured = atk > def;
     const lossRate = Math.min(0.6, def / (atk + def) * 0.5);
-    const losses = Math.round(unit.troops * lossRate);
+    losses = Math.round(unit.troops * lossRate);
     unit.troops -= losses; unit.morale = Math.max(0, unit.morale - Math.round(lossRate * 40));
     result = `${targetType === 'castle' ? '攻城' : '野戰'}${targetName}：${captured ? '勝利，佔領' : '敗退'}，我軍損失 ${losses} 人，士氣 ${unit.morale}`;
     evaluation.recordAction(g, cmd.id, 'military', captured);
   }
   result = `戰前評定勝率${est.winRateLabel}。` + result;
-  const record = { turn: g.currentTurn, unitId, targetType, targetId, mode: mode || 'field',
-    captured, result, layers, winRateLabel: est.winRateLabel };
-  m.battles.push(record);
+  const record = { id: `battle_${++m.battleSeq}`, turn: g.currentTurn,
+    year: g.currentYear, month: g.currentMonth, unitId, commanderId: cmd.id,
+    targetType, targetId, targetName, mode: mode || 'field',
+    captured, losses, moraleAfter: unit.morale, result, layers, winRateLabel: est.winRateLabel };
+  m.battles.push(record); if (m.battles.length > 100) m.battles.splice(0, m.battles.length - 100);
   if (captured) { // 佔領 → 待處置（0009），先記錄不直接改領地歸屬細則
     g.pendingPostWar = g.pendingPostWar || [];
     g.pendingPostWar.push({ id: `pw_${g.pendingPostWar.length + 1}`, provinceId: province.id,
@@ -172,8 +176,30 @@ function upkeep(g) { // FR-MIL-008/009/011：軍糧消耗、士氣恢復、農�
   return { success: true, implemented: true,
     message: notes.length ? notes.join('；') : '軍事結算完成（軍糧/士氣）' };
 }
+function battleReportPanel(g) { // F029 戰報：軍奉行下獨立頁，戰報資訊自軍事面板移至此
+  const m = ensure(g);
+  const battles = [...m.battles].reverse(); // 最新在上
+  if (!battles.length) return { title: '戰報', lines: ['尚無戰報：出兵作戰後，戰果會記錄在此。'],
+    actions: [], note: '戰報由軍奉行彙整：每場戰鬥的回合、主將、目標、勝率評定、損失與結果。' };
+  const wins = battles.filter(x => x.captured).length;
+  const lines = [`戰報共 ${battles.length} 場（佔領 ${wins} 場）`];
+  for (const b of battles) {
+    const cmd = g.retainers.find(r => r.id === b.commanderId);
+    const when = b.year != null && b.month != null ? `${b.year}年${b.month}月` : `第${b.turn}回合`;
+    lines.push(`${when} 戰果：${b.result}`);
+    const detail = [cmd ? `主將 ${cmd.name}` : null,
+      b.targetName ? `目標 ${b.targetName}` : null,
+      b.winRateLabel ? `戰前評定勝率${b.winRateLabel}` : null,
+      b.losses != null ? `我軍損失 ${b.losses} 人` : null,
+      b.captured ? '已佔領，待處置' : null].filter(Boolean).join('・');
+    if (detail) lines.push(detail);
+    if (b.layers && b.layers.length) lines.push(...b.layers);
+  }
+  return { title: '戰報', lines, actions: [],
+    note: '戰報由軍奉行彙整，最新在上；佔領後至筆頭家老「處置」處理。' };
+}
 module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deploy, battle, upkeep, estimateBattle, winRateLabel,
-  castleForcesCap, ensure,
+  castleForcesCap, ensure, battleReportPanel,
   panel(g) { const m = ensure(g);
     const leaders = g.retainers.filter(r => r.factionId === g.playerFactionId &&
       ['大名', '宿老', '家老', '部將', '侍大將'].includes(r.rank));
@@ -188,8 +214,8 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
     return { title: '軍事', lines: [
       `全勢力兵力 ${totalForces}（家臣團 ${retainerForces}＋城兵 ${castleForces}＋農民兵 ${peasantForces}）`,
       `城兵上限合計 ${castleForcesCap(g)}（城等級×500）；軍糧 ${player(g).militarySupply}`,
-      ...(m.units.length ? m.units.map(u => `${u.id} ${u.kind} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
-      ...m.battles.slice(-5).map(b => `第${b.turn}回合 ${b.result}`)],
+      ...(m.units.length ? m.units.map(u => `${u.kind} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
+      '戰果紀錄請至軍奉行「戰報」查看。'],
       actions: [
         { id: 'recruit', label: '召集', fields: [{ name: 'districtId', label: '郡',
           options: territory.ownDistricts(g).map(({ d }) => ({ value: d.id, label: d.name })) }] },
@@ -203,7 +229,7 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] },
         { id: 'battle', label: '攻擊（野戰/圍城/攻城）', fields: [
-          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.id} ${u.kind}${u.troops}人` })) },
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.kind}${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
       note: '戰前評定：依兵力、主副將能力、士氣、路線與城防計算，勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
