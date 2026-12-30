@@ -167,6 +167,7 @@ function tree(gameData) {
     totalForces: calculateAllForces(gameData), appointRules: APPOINT_RULES, forceCap: FORCE_CAP };
 }
 
+function merits(r){return r.merits||[]}
 module.exports = {
   label: LABEL, implemented: true, RANK, FORCE_CAP, APPOINT_RULES, LINEAGES,
   getRetainer, getAll, tree, appoint, dismiss, setForces,
