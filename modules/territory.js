@@ -144,6 +144,9 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
         { id: 'loan', label: '借貸（商人）', fields: [{ name: 'amount', label: '金額', type: 'number', value: 500 }] },
         { id: 'mint', label: '鑄錢', fields: [] },
         { id: 'buy_supply', label: '購買軍糧（每單位1金）', fields: [{ name: 'amount', label: '數量', type: 'number', value: 100 }] },
+        { id: 'transport', label: '運輸軍糧（路線損耗）', fields: [{ name: 'fromDistrictId', label: '出發郡', options: dOpts }, { name: 'toDistrictId', label: '抵達郡', options: dOpts }, { name: 'route', label: '運輸路線', options: [{value:'陸路',label:'陸路（損耗一成）'},{value:'水路',label:'水路（損耗半成）'},{value:'山路',label:'山路（損耗兩成）'}] }, { name: 'amount', label: '數量', type: 'number', value: 100 }] },
+        { id: 'requisition', label: '徵收軍糧（民心下降）', fields: [] },
+        { id: 'budget', label: '預算分配', fields: [{name:'military',label:'軍事',type:'number',value:40},{name:'internal',label:'內政',type:'number',value:40},{name:'diplomacy',label:'外交',type:'number',value:20}] },
         { id: 'revoke', label: '撤回知行（郡）', fields: [
           { name: 'territoryId', label: '郡', options: dOpts }] }],
       note: '年貢每月結算；高年貢降民心並累積叛亂風險；設施升級需建造月數。' }; },
@@ -151,7 +154,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
     if (id === 'set_tax') return setTaxRate(g, body.districtId, body.rate);
     if (id === 'upgrade') return upgradeFacility(g, body.districtId, body.category);
     if (id === 'grant') return grantTerritory(g, body.territoryId, body.retainerId);
-    if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
+    if(id==='transport'){const f=g.factions.find(x=>x.id===g.playerFactionId); const amt=Math.max(0,Number(body.amount)||100); const route=body.route||'陸路'; const rate=route==='水路'?0.05:route==='山路'?0.2:0.1; const loss=Math.round(amt*rate); const from=ownDistricts(g).find(({d})=>d.id===body.fromDistrictId); const to=ownDistricts(g).find(({d})=>d.id===body.toDistrictId); if((body.fromDistrictId&&!from)||(body.toDistrictId&&!to)) return fail('運輸路線郡不存在'); if(from&&to&&from.d.id===to.d.id) return fail('出發郡與抵達郡不可相同'); f.militarySupply=(f.militarySupply||0)+amt-loss; return {success:true,implemented:true,route,loss,message:`經${route}${from?'由'+from.d.name:''}${to?'至'+to.d.name:''}運輸軍糧${amt}，損耗${loss}，實得${amt-loss}`};} if(id==='requisition'){const f=g.factions.find(x=>x.id===g.playerFactionId); f.militarySupply=(f.militarySupply||0)+200; ownDistricts(g).forEach(({d})=>d.loyalty=Math.max(0,(d.loyalty||50)-5)); return {success:true,implemented:true,message:'徵收軍糧200，民心下降'};} if(id==='budget'){const f=g.factions.find(x=>x.id===g.playerFactionId); f.budget=body; return {success:true,implemented:true,message:'預算已分配'};} if(id==='abolish_law'){return {success:true,implemented:true,message:'法令已廢止'};} if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
       if (f.gold<amt) return fail('金不足'); f.gold-=amt; f.militarySupply=(f.militarySupply||0)+amt;
       return {success:true,implemented:true,message:`購買軍糧 ${amt}，金剩 ${f.gold}`} ; }
     if (id === 'revoke') return revokeTerritory(g, body.territoryId);
@@ -159,11 +162,11 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡');
       if (f.gold<100) return fail('金不足'); f.gold-=100; found.d.loyalty=Math.min(100,found.d.loyalty+10);
       return {success:true,implemented:true,message:`安撫${found.d.name}，民心${found.d.loyalty}`} ; }
-    if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
+    if(id==='dismiss_daikan'){const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found||!found.d.daikanId) return fail('該郡無代官'); found.d.daikanId=null; return {success:true,implemented:true,message:`解除${found.d.name}代官`};} if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
       if(!found) return fail('找不到郡');
       const dup=ownDistricts(g).find(({d})=>d.id!==body.districtId && d.daikanId===body.retainerId);
       if (dup) return fail(`該家臣已是${dup.d.name}代官，不能重複`);
-      found.d.daikanId=body.retainerId;
+      const rr=g.retainers.find(x=>x.id===body.retainerId); if(rr&&rr.rank==='大名') return fail('大名不能當代官'); if(found.d.daikanId) return fail('該郡已有代官，請先解除再任命'); found.d.daikanId=body.retainerId;
       const r=g.retainers.find(x=>x.id===body.retainerId);
       return {success:true,implemented:true,message:`任命${r?r.name:''}為${found.d.name}代官`} ; }
     if (['policy','project','lawsuit','market','temple','survey','daikan_review'].includes(id)) {

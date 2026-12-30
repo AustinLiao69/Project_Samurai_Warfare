@@ -231,3 +231,15 @@ input { font: inherit; min-height: 44px; padding: .4em .6em; }
 .sub-body label{display:block;margin:12px 0}
 .sub-body select{display:block;width:100%;margin-top:6px;padding:10px}
 .sub-body .action-link{margin:8px 8px 8px 0}
+
+/* loading 回饋（0013 共用流程）：所有 API 執行中顯示，結果框前先關閉 */
+#loading { position: fixed; inset: 0; z-index: 30; background: rgba(10,6,3,.45);
+  display: flex; align-items: center; justify-content: center; }
+#loading[hidden] { display: none; }
+.loading-box { background: linear-gradient(#f6ecd0, #ecdcae); color: var(--ink-on-paper);
+  border: 3px solid #6b543a; border-radius: 6px; padding: 1.2rem 2rem; text-align: center; }
+.loading-spinner { width: 2.2rem; height: 2.2rem; margin: 0 auto .6rem; border-radius: 50%;
+  border: 4px solid rgba(101,74,32,.3); border-top-color: #6b543a;
+  animation: loading-spin .8s linear infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; } }
