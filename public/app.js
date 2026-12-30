@@ -551,7 +551,7 @@ async function openPerson(id) {
     (p.loyalty ? `<li>忠誠 ${p.loyalty}</li>` : '') +
     (p.evaluation ? `<li>評價 ${p.evaluation}</li>` : '') +
     (p.superiorName ? `<li>直屬上司 ${p.superiorName}</li>` : '') +
-    `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li>` +
+    `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li><li>功績紀錄 ${(p.merits&&p.merits.length)?p.merits.join('、'):'無'}</li>` +
     `<li>下屬 ${p.subordinates.length ? p.subordinates.map(x => x.name + '（' + x.rank + '）').join('、') : '無'}</li>` +
     '</ul>');
 }
