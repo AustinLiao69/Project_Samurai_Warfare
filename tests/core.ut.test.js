@@ -80,7 +80,7 @@ test('地方地圖：點令制國看城郡詳情', () => {
 test('政務選單結構：8 項（評定每月自動召開）、設定列 4 項', () => {
   assert.equal(POLITICS_MENU.length, 8);
   assert.deepEqual(POLITICS_MENU.map(m => m.label),
-    ['任命官職', '治理郡城', '施行法令', '視察地方', '舉行典禮', '召集農民兵', '家臣管理', '授予知行']);
+    ['任命', '治理', '法令', '視察', '儀式', '召集', '家臣管理', '授予知行']);
   assert.deepEqual(POLITICS_MENU.find(m => m.id === 'hold_ceremony').sub,
     ['圍獵', '茶會', '慶賀', '接見使節']);
   assert.equal(COMMAND_BAR.length, 4);

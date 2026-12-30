@@ -1,18 +1,18 @@
 'use strict';
-// 戰爭軍備模組（0006 v1.2 / SRS_0006 FR-MIL-001~021）：城兵/農兵、家臣團出兵、
+// 軍事模組（0006 v1.2 / SRS_0006 FR-MIL-001~021）：城兵/農兵、家臣團出兵、
 // 軍糧士氣、野戰/圍城/攻城（多丸城門）、軍費分擔。戰棋地圖與地形未實作（明標）。
 const retainer = require('./retainer');
 const territory = require('./territory');
 const intrigue = require('./intrigue');
 const evaluation = require('./evaluation');
-const LABEL = '戰爭軍備（0006）';
+const LABEL = '軍事（0006）';
 const MARU = ['城門區（外郭）', '三之丸', '二之丸', '一之丸', '本丸'];
 const fail = m => ({ success: false, implemented: true, message: m });
 function ensure(g) { g.military = g.military || { units: [], battles: [], seq: 0 }; return g.military; }
 function player(g) { return g.factions.find(f => f.id === g.playerFactionId); }
 function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
   const found = territory.findDistrict(g, districtId);
-  if (!found || found.province.factionId !== g.playerFactionId) return fail('請選擇自家郡召集農民兵');
+  if (!found || found.province.factionId !== g.playerFactionId) return fail('請選擇自家郡召集');
   const d = territory.ensureDistrict(found.district);
   if (d.recruiting) return fail(`${d.name}農兵集結中`);
   const amount = 200 * d.facilityLevels.military + d.garrison; // 人口估算骨架：軍設施等級代替
@@ -22,7 +22,7 @@ function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
     status: '集結中', readyTurn: g.currentTurn + 1, morale: 60, commanderId: null };
   m.units.push(unit);
   return { success: true, implemented: true, unit,
-    message: `${d.name}召集農民兵 ${amount} 人，集結需 1 個月（前3月自負軍糧），農業收成將下滑` };
+    message: `${d.name}召集 ${amount} 人，集結需 1 個月（前3月自負軍糧），農業收成將下滑` };
 }
 function castleForcesCap(g) { let cap = 0;
   for (const p of g.provinces.filter(p => p.factionId === g.playerFactionId))
@@ -131,12 +131,12 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
     for (const p of g.provinces.filter(p => p.factionId !== g.playerFactionId))
       for (const c of p.castles) { targets.push({ value: `castle:${c.id}`, label: `城：${p.name}・${c.name}` });
         for (const d of c.districts) targets.push({ value: `district:${d.id}`, label: `郡：${p.name}・${d.name}` }); }
-    return { title: '戰爭軍備', lines: [
+    return { title: '軍事', lines: [
       `城兵上限合計 ${castleForcesCap(g)}（城等級×500）；軍糧 ${player(g).militarySupply}`,
       ...(m.units.length ? m.units.map(u => `${u.id} ${u.kind} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
       ...m.battles.slice(-5).map(b => `第${b.turn}回合 ${b.result}`)],
       actions: [
-        { id: 'recruit', label: '召集農民兵', fields: [{ name: 'districtId', label: '郡',
+        { id: 'recruit', label: '召集', fields: [{ name: 'districtId', label: '郡',
           options: territory.ownDistricts(g).map(({ d }) => ({ value: d.id, label: d.name })) }] },
         { id: 'deploy', label: '家臣團出兵', fields: [
           { name: 'commanderId', label: '主將', options: leaders.map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) },

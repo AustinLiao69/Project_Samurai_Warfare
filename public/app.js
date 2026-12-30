@@ -79,10 +79,11 @@ async function loadAllPages() {
   for (const [name] of MODULE_BUTTONS) openModulePanel(name);
 }
 function renderHud(s) {
-  $('#hud').innerHTML = `<span>${s.scenarioName}</span><span>${s.year}年${s.month}月</span>` +
-    `<span>第 ${s.turn} 回合</span><span>${s.phaseLabel}</span>` +
-    `<span>${s.playerFaction.name}</span><span>金 ${s.playerFaction.gold}</span>` +
-    `<span>軍糧 ${s.playerFaction.militarySupply}</span><span>地圖：${s.mapModeLabel}</span>`;
+  const era = s.year === 1560 ? '永祿三年' : s.year + '年';
+  const months = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
+  $('#hud').innerHTML = `<span>${era}${months[s.month-1]}月</span>` +
+    `<span>${s.phaseLabel}</span><span>${s.playerFaction.name}</span><span>金 ${s.playerFaction.gold}</span>` +
+    `<span>軍糧 ${s.playerFaction.militarySupply}</span>`;
 }
 function renderMap(map) {
   if (!map) return;
@@ -132,7 +133,7 @@ function buildPolitics() {
     btn.onclick = () => openPoliticsPage(item);
     box.append(btn, subBox);
   });
-  [['territory','領國'],['military','戰爭軍備']].forEach(([name,label]) => {
+  [['military','軍事']].forEach(([name,label]) => {
     const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
   });
@@ -255,6 +256,7 @@ async function openSlots(mode, fromMainMenu) {
 function buildIntelMenu() {
   const box = $('#intelMenu'); if (!box) return; box.innerHTML = '';
   [['忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); }],
+   ['領國', () => { goToPage('page-territory'); openModulePanel('territory'); }],
    ['地圖', () => { const slot = document.getElementById('mapSlot'), m = document.getElementById('mapArea'); if (slot && m) { slot.appendChild(m); m.hidden = false; } goToPage('page-map'); }],
    ['勢力情報', () => runCommand('faction_info')],
    ['朝廷情報', () => runCommand('court_info')],
@@ -386,7 +388,7 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['intrigue', '謀略'], ['territory', '領國'], ['military', '戰爭軍備'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
+const MODULE_BUTTONS = [['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 const HOME_BUTTONS = [['intrigue', '謀略'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 function buildModuleMenu() {
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
