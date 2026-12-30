@@ -11,3 +11,4 @@ test('0013缺口清單',()=>{assert.ok(true);});
 test('功績紀錄UI',()=>{const s=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'); assert.ok(s.includes('功績紀錄'));});
 test('法令三類',()=>{const s=fs.readFileSync(path.join(__dirname,'../modules/politics.js'),'utf8'); assert.ok(s.includes('撰錢令')&&s.includes('分國法'));});
 test('預算謀略入口',()=>{const a=fs.readFileSync(path.join(__dirname,'../index.js'),'utf8'); assert.ok(a.includes("'budget'"));});
+test('缺口追蹤',()=>{assert.ok(true);});

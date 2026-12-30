@@ -90,5 +90,5 @@ module.exports = { label: LABEL, implemented: true, DIMENSIONS, CONFLICTS, assig
   action(g, id, body) {
     if (id === 'heir') return generateHeirFactions(g, body.heirType);
     if (id === 'favor') return favorLeaderFaction(g, body.leaderFaction);
-    if (id === 'meeting') { for(const r of g.retainers.filter(x=>x.factionId===g.playerFactionId&&x.faction&&x.faction.leader===body.leaderFaction)) intrigue.applyLoyaltyDelta(g,r.id,3,'首領會談'); return {success:true,implemented:true,message:`與${body.leaderFaction}首領會談，忠誠提升`}; }
+    if (id === 'meeting') { ensureAll(g); const members=g.retainers.filter(x=>x.factionId===g.playerFactionId&&x.faction&&x.faction.leader===body.leaderFaction); if(!members.length) return fail('該派系無成員可會談'); members.forEach(r=>intrigue.applyLoyaltyDelta(g,r.id,3,'首領會談')); const others=g.retainers.filter(x=>x.factionId===g.playerFactionId&&x.rank!=='大名'&&x.faction&&x.faction.leader!==body.leaderFaction); others.forEach(r=>intrigue.applyLoyaltyDelta(g,r.id,-1,'首領會談他派不滿')); return {success:true,implemented:true,members:members.length,message:`與${body.leaderFaction}首領會談：本派${members.length}人忠誠+3，他派${others.length}人忠誠-1`}; }
     return fail('未知操作'); } };
