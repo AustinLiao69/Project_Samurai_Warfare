@@ -6,7 +6,7 @@ const GamePhase = Object.freeze({
   MAIN_MENU: 'MAIN_MENU', POLITICS: 'POLITICS', MILITARY: 'MILITARY',
   COUNCIL: 'COUNCIL', INTELLIGENCE: 'INTELLIGENCE', TURN_END: 'TURN_END',
 });
-const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '政務階段', MILITARY: '軍事階段',
+const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '奉行階段', MILITARY: '軍事階段',
   COUNCIL: '評議階段', INTELLIGENCE: '情報階段', TURN_END: '回合結束' };
 
 const MapMode = Object.freeze({ FACTION: 'FACTION', DIPLOMACY: 'DIPLOMACY', TERRITORY: 'TERRITORY' });
@@ -59,7 +59,7 @@ class GameState {
     this.phase = GamePhase.POLITICS;
     this.mapMode = MapMode.FACTION;
     this.localProvinceId = null;
-    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，政務階段開始`];
+    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，奉行階段開始`];
     return this.snapshot();
   }
   backToMainMenu() {
@@ -147,7 +147,7 @@ class GameState {
     this.data.currentMonth += 1;
     if (this.data.currentMonth > 12) { this.data.currentMonth = 1; this.data.currentYear += 1; }
     this.phase = GamePhase.POLITICS;
-    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，政務階段開始`;
+    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，奉行階段開始`;
     this.log.push(msg);
     return { steps, snapshot: this.snapshot() };
   }
