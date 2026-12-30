@@ -524,7 +524,7 @@ function renderModulePanel(name, panel, message) {
     if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
-    renderModulePanel(name, r.panel || panel); if (r.message) showDialog('結果', `<p>${r.message}</p>`);
+    renderModulePanel(name, r.panel || panel); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
