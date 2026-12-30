@@ -173,7 +173,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡');
       const d=found.d; const f=g.factions.find(x=>x.id===g.playerFactionId);
       const daikan=d.daikanId?g.retainers.find(x=>x.id===d.daikanId):null;
-      const ability=daikan?((daikan.eval&&daikan.eval.politics)||(daikan.abilities&&daikan.abilities.politics)||50):40;
+      const ability=daikan?((daikan.eval&&daikan.eval.politics)||50):40;
       if (id==='policy') { d.policy=body.policy; return {success:true,implemented:true,message:`${d.name}方針：${body.policy}（代官${daikan?daikan.name:'大眾臉文官'}執行）`}; }
       if (id==='project') { if(f.gold<200) return fail('金不足'); f.gold-=200; d.project={kind:body.kind,progress:Math.round(ability/2)};
         return {success:true,implemented:true,message:`${d.name}${body.kind}開工，進度${d.project.progress}%`}; }
