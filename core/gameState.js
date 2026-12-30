@@ -33,7 +33,7 @@ const POLITICS_MENU = [
     sub: ['圍獵', '茶會', '慶賀', '接見使節'] },
   { id: 'recruit_peasants', label: '召集', target: 'military',
     sub: ['選擇郡城'] },
-  { id: 'manage_retainers', label: '家臣管理', target: 'retainer',
+  { id: 'manage_retainers', label: '任免', target: 'retainer',
     sub: ['任免家臣', '評定忠誠', '獎賞家臣：家寶', '獎賞家臣：感謝狀', '獎賞家臣：賜字', '獎賞家臣：改姓'] },
   { id: 'grant_territory', label: '授予知行', target: 'territory',
     sub: ['選擇封地（郡／城）', '指定受封者', '確認知行分配'] },

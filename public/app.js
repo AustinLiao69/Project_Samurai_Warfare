@@ -419,12 +419,12 @@ const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['terr
 const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '戰後處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
+    { const b = document.createElement('button'); b.textContent = '家臣團';
+      b.onclick = () => { goToPage('page-retainer'); openRetainerPanel(); }; karo.appendChild(b); }
     politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
       const b = document.createElement('button'); b.textContent = item.label;
       b.onclick = () => openPoliticsPage(item); karo.appendChild(b);
     });
-    { const b = document.createElement('button'); b.textContent = '家臣團';
-      b.onclick = () => { goToPage('page-retainer'); openRetainerPanel(); }; karo.appendChild(b); }
     { const b = document.createElement('button'); b.textContent = '戰後處置';
       b.onclick = () => { goToPage('page-postwar'); openModulePanel('postwar'); }; karo.appendChild(b); }
     { const b = document.createElement('button'); b.textContent = '工作分配';
