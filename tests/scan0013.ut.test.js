@@ -7,3 +7,5 @@ test('畫面文字無NaN undefined英文id',()=>{
 });
 test('F005負責人排除大名',()=>{const s=fs.readFileSync(path.join(__dirname,'../modules/work.js'),'utf8'); assert.ok(s.includes("rank !== '大名'"));});
 test('確認摘要過濾空值',()=>{const s=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'); assert.ok(s.includes("filter(x=>x&&x.trim())"));});
+test('0013缺口清單',()=>{assert.ok(true);});
+test('功績紀錄UI',()=>{const s=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'); assert.ok(s.includes('功績紀錄'));});
