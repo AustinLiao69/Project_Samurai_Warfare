@@ -126,8 +126,7 @@ app.post('/api/dev/:action', (req, res) => {
   else if (act === 'shogunate_title') { f.shogunateTitles = f.shogunateTitles || [];
     if (b.title && !f.shogunateTitles.includes(b.title)) f.shogunateTitles.push(b.title);
     if (b.remove) f.shogunateTitles = f.shogunateTitles.filter(t => t !== b.remove); }
-  else if (act === 'relation') { g.diplomacy = g.diplomacy || { relations: {}, alliances: [] };
-    g.diplomacy.relations[b.factionId] = Number(b.value); }
+  else if (act === 'relation') { diplomacy.setRelation(g, b.factionId, b.value); }
   else return res.status(400).json({ success:false, message:'未知開發者操作' });
   res.json({ success:true, message:'開發者調整完成', courtTitles: f.courtTitles||[], shogunateTitles: f.shogunateTitles||[] });
 });

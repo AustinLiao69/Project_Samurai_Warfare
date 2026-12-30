@@ -28,11 +28,11 @@ function retainer(id, name, factionId, rank, lineage, loyalty, evalScores, super
 function buildScenario(playerFactionId) {
   const factions = [
     { id: 'oda', name: '織田家', daimyoId: 'oda_nobunaga', color: '#b03a2e', crest: '織田木瓜',
-      gold: 3000, militarySupply: 2000, diplomacy: { imagawa: 'hostile', saito: 'hostile' } },
+      gold: 3000, militarySupply: 2000 },
     { id: 'imagawa', name: '今川家', daimyoId: 'imagawa_yoshimoto', color: '#2e5a88', crest: '今川二引兩',
-      gold: 8000, militarySupply: 6000, diplomacy: { oda: 'hostile' } },
+      gold: 8000, militarySupply: 6000 },
     { id: 'saito', name: '齋藤家', daimyoId: 'saito_yoshitatsu', color: '#4a7a3a', crest: '齋藤二頭波',
-      gold: 4000, militarySupply: 3000, diplomacy: { oda: 'hostile' } },
+      gold: 4000, militarySupply: 3000 },
   ];
 
   const provinces = [
@@ -112,11 +112,16 @@ function buildScenario(playerFactionId) {
     factions,
     provinces,
     retainers,
-    armies: [
-      // 己方軍勢完整顯示；敵方未偵查時只顯示謠言標示（FR-CORE-009）
-      { id: 'army_oda_main', factionId: 'oda', commanderId: 'oda_nobunaga', troops: 2000, provinceId: 'owari', direction: null, scouted: true },
-      { id: 'army_imagawa_main', factionId: 'imagawa', commanderId: 'imagawa_yoshimoto', troops: 25000, provinceId: 'suruga', direction: '西進', scouted: false },
-    ],
+    // 軍勢單軌：實際出兵單位即地圖標示來源（0014），敵方未偵查只顯示謠言（FR-CORE-009）
+    military: { seq: 0, battles: [], units: [
+      { id: 'army_oda_main', kind: '家臣團', factionId: 'oda', commanderId: 'oda_nobunaga', troops: 2000, provinceId: 'owari', direction: null, scouted: true, status: '待命', morale: 80 },
+      { id: 'army_imagawa_main', kind: '家臣團', factionId: 'imagawa', commanderId: 'imagawa_yoshimoto', troops: 25000, provinceId: 'suruga', direction: '西進', scouted: false, status: '待命', morale: 80 },
+    ] },
+    // 外交單軌（0013）：relations 數值＋alliances/marriages，地圖狀態由此衍生
+    diplomacy: { relations: Object.fromEntries(factions
+        .filter(f => f.id !== (['oda','imagawa','saito'].includes(playerFactionId) ? playerFactionId : 'oda'))
+        .map(f => [f.id, (f.id === 'oda' || (['oda','imagawa','saito'].includes(playerFactionId) ? playerFactionId : 'oda') === 'oda') ? 20 : 50])),
+      alliances: [], marriages: [] },
     titles: [],          // 稱號一覽：解鎖規則待設計，目前無已解鎖稱號
     customRetainers: [], // 自創武將（FR-CORE-001）
     gameFlags: {},
