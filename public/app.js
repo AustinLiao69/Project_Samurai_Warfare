@@ -507,8 +507,11 @@ function renderModulePanel(name, panel, message) {
     e.preventDefault();
     const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
     const label = form.querySelector('h3').textContent;
-    const summary = [...form.querySelectorAll('label')].map(l => l.textContent.trim()).join('、');
-    if (!confirm(`確認執行「${label}」？\n${summary}`)) return;
+    const summary = [...form.querySelectorAll('select,input')].map(el => el.options ? el.options[el.selectedIndex].textContent : el.value).join('、');
+    const ok = await new Promise(res => { showDialog('確認執行', `<p>「${label}」</p><p>${summary}</p><button id="wizYes">確定</button> <button id="wizNo">取消</button>`);
+      document.getElementById('wizYes').onclick = () => { $('#overlay').hidden = true; res(true); };
+      document.getElementById('wizNo').onclick = () => { $('#overlay').hidden = true; res(false); }; });
+    if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
     renderModulePanel(name, r.panel || panel, r.message);
