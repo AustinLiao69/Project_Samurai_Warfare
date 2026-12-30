@@ -27,7 +27,7 @@ function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
 function castleForcesCap(g) { let cap = 0;
   for (const p of g.provinces.filter(p => p.factionId === g.playerFactionId))
     for (const c of p.castles) cap += c.level * 500; return cap; } // FR-MIL-002
-function deploy(g, { commanderId, costShareHouse }) { // FR-MIL-005/007/019/020/021
+function deploy(g, { commanderId, viceId, route, costShareHouse }) { // FR-MIL-005/007/019/020/021
   const cmd = g.retainers.find(r => r.id === commanderId);
   if (!cmd || cmd.factionId !== g.playerFactionId) return fail('請指定自家主將（家臣團首領）');
   if (!['大名', '宿老', '家老', '部將', '侍大將'].includes(cmd.rank)) return fail('主將須為家臣團首領');
@@ -36,7 +36,7 @@ function deploy(g, { commanderId, costShareHouse }) { // FR-MIL-005/007/019/020/
   const share = costShareHouse == null ? 1 : Math.max(0, Math.min(1, Number(costShareHouse)));
   const m = ensure(g);
   const unit = { id: `unit_${++m.seq}`, kind: '家臣團', troops, commanderId,
-    status: '出兵中', morale: 80, costShareHouse: share, deployedTurn: g.currentTurn };
+    status: '出兵中', viceId: viceId||null, route: route||'直進', morale: 80, costShareHouse: share, deployedTurn: g.currentTurn };
   m.units.push(unit);
   if (share < 1) intrigue.applyLoyaltyDelta(g, commanderId,
     -Math.round((1 - share) * 10), '軍費由家臣團分擔');
@@ -145,12 +145,14 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
           options: territory.ownDistricts(g).map(({ d }) => ({ value: d.id, label: d.name })) }] },
         { id: 'deploy', label: '家臣團出兵', fields: [
           { name: 'commanderId', label: '主將', options: leaders.map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) },
+          { name: 'viceId', label: '副將', options: leaders.map(r => ({ value: r.id, label: r.name })) },
+          { name: 'route', label: '進軍路線', options: [{value:'直進',label:'直進'},{value:'迂迴',label:'迂迴'}] },
           { name: 'costShareHouse', label: '本家軍費分擔比例（0–1）', type: 'number', value: 1 }] },
         { id: 'battle', label: '攻擊（野戰/圍城/攻城）', fields: [
           { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.id} ${u.kind}${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
-      note: '戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
+      note: '戰前評定：勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
   action(g, id, body) {
     if (id === 'recruit') return recruitPeasants(g, body.districtId);
     if (id === 'deploy') return deploy(g, body);

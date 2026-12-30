@@ -57,8 +57,8 @@ function createCustom(g, { name, focus }) { // 自創武將屬性範圍（OI-COR
 module.exports = { label: LABEL, implemented: true, WORDS, DIM_LABEL, gradeIndex, word,
   evaluationOf, getScore, recordAction, createCustom, ensureStats,
   panel(g) { return { title: '武將評價',
-    lines: g.retainers.filter(r => r.factionId === g.playerFactionId)
-      .map(r => `${r.name}（${r.rank}）：${evaluationOf(r)}`),
+    lines: g.retainers.filter(r => r.factionId === g.playerFactionId).map(r=>r.name+' 成長紀錄：'+((r.growth&&r.growth.length)?r.growth.join('、'):'無')).concat(g.retainers.filter(r => r.factionId === g.playerFactionId)
+      .map(r => `${r.name}（${r.rank}）：${evaluationOf(r)}`)),
     actions: [{ id: 'custom', label: '自創武將', fields: [
       { name: 'name', label: '姓名' },
       { name: 'focus', label: '擅長面向', options: Object.entries(DIM_LABEL)

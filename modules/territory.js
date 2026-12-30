@@ -144,6 +144,9 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
         { id: 'loan', label: '借貸（商人）', fields: [{ name: 'amount', label: '金額', type: 'number', value: 500 }] },
         { id: 'mint', label: '鑄錢', fields: [] },
         { id: 'buy_supply', label: '購買軍糧（每單位1金）', fields: [{ name: 'amount', label: '數量', type: 'number', value: 100 }] },
+        { id: 'transport', label: '運輸軍糧（損耗一成）', fields: [{ name: 'amount', label: '數量', type: 'number', value: 100 }] },
+        { id: 'requisition', label: '徵收軍糧（民心下降）', fields: [] },
+        { id: 'budget', label: '預算分配', fields: [{name:'military',label:'軍事',type:'number',value:40},{name:'internal',label:'內政',type:'number',value:40},{name:'diplomacy',label:'外交',type:'number',value:20}] },
         { id: 'revoke', label: '撤回知行（郡）', fields: [
           { name: 'territoryId', label: '郡', options: dOpts }] }],
       note: '年貢每月結算；高年貢降民心並累積叛亂風險；設施升級需建造月數。' }; },
@@ -151,7 +154,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
     if (id === 'set_tax') return setTaxRate(g, body.districtId, body.rate);
     if (id === 'upgrade') return upgradeFacility(g, body.districtId, body.category);
     if (id === 'grant') return grantTerritory(g, body.territoryId, body.retainerId);
-    if(id==='budget'){const f=g.factions.find(x=>x.id===g.playerFactionId); f.budget=body; return {success:true,implemented:true,message:'預算已分配'};} if(id==='abolish_law'){return {success:true,implemented:true,message:'法令已廢止'};} if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
+    if(id==='transport'){const f=g.factions.find(x=>x.id===g.playerFactionId); const amt=Math.max(0,Number(body.amount)||100); const loss=Math.round(amt*0.1); f.militarySupply=(f.militarySupply||0)+amt-loss; return {success:true,implemented:true,message:`運輸軍糧${amt}，損耗${loss}，實得${amt-loss}`};} if(id==='requisition'){const f=g.factions.find(x=>x.id===g.playerFactionId); f.militarySupply=(f.militarySupply||0)+200; ownDistricts(g).forEach(({d})=>d.loyalty=Math.max(0,(d.loyalty||50)-5)); return {success:true,implemented:true,message:'徵收軍糧200，民心下降'};} if(id==='budget'){const f=g.factions.find(x=>x.id===g.playerFactionId); f.budget=body; return {success:true,implemented:true,message:'預算已分配'};} if(id==='abolish_law'){return {success:true,implemented:true,message:'法令已廢止'};} if (id === 'buy_supply') { const amt=Math.max(0,Number(body.amount)||0); const f=g.factions.find(x=>x.id===g.playerFactionId);
       if (f.gold<amt) return fail('金不足'); f.gold-=amt; f.militarySupply=(f.militarySupply||0)+amt;
       return {success:true,implemented:true,message:`購買軍糧 ${amt}，金剩 ${f.gold}`} ; }
     if (id === 'revoke') return revokeTerritory(g, body.territoryId);
