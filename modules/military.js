@@ -24,6 +24,19 @@ function ensure(g) {
   return g.military;
 }
 function player(g) { return g.factions.find(f => f.id === g.playerFactionId); }
+// 單位顯示名（0013 F012/F013、0014 Unit）：農兵以召集郡命名（xx郡兵，如愛知郡兵），
+// 家臣團以主將命名；unit.id（unit_N）只作內部鍵，畫面永不顯示。舊存檔缺欄位中文防呆。
+function unitDisplayName(g, u) {
+  if (!u) return '部隊';
+  if (u.kind === '農兵') {
+    const found = u.districtId ? territory.findDistrict(g, u.districtId) : null;
+    if (found) return `${found.district.name}兵`;
+    const prov = u.provinceId ? g.provinces.find(x => x.id === u.provinceId) : null;
+    return prov ? `${prov.name}農民兵` : '農民兵';
+  }
+  const cmd = u.commanderId ? g.retainers.find(r => r.id === u.commanderId) : null;
+  return cmd ? `${cmd.name}家臣團` : '家臣團';
+}
 function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
   const found = territory.findDistrict(g, districtId);
   if (!found || found.province.factionId !== g.playerFactionId) return fail('請選擇自家郡召集');
@@ -161,7 +174,7 @@ function upkeep(g) { // FR-MIL-008/009/011：軍糧消耗、士氣恢復、農�
   const m = ensure(g); const f = player(g); const notes = [];
   for (const u of m.units) {
     if (u.status === '集結中' && g.currentTurn >= u.readyTurn) {
-      u.status = '待命'; notes.push(`農兵 ${u.troops} 人集結完成`); }
+      u.status = '待命'; notes.push(`${unitDisplayName(g, u)} ${u.troops} 人集結完成`); }
     if (u.status === '出兵中') {
       const cmd = g.retainers.find(r => r.id === u.commanderId);
       const politics = cmd && cmd.eval ? cmd.eval.politics : 50;
@@ -199,7 +212,7 @@ function battleReportPanel(g) { // F029 戰報：軍奉行下獨立頁，戰報�
     note: '戰報由軍奉行彙整，最新在上；佔領後至筆頭家老「處置」處理。' };
 }
 module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deploy, battle, upkeep, estimateBattle, winRateLabel,
-  castleForcesCap, ensure, battleReportPanel,
+  castleForcesCap, ensure, battleReportPanel, unitDisplayName,
   panel(g) { const m = ensure(g);
     const leaders = g.retainers.filter(r => r.factionId === g.playerFactionId &&
       ['大名', '宿老', '家老', '部將', '侍大將'].includes(r.rank));
@@ -214,7 +227,7 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
     return { title: '軍事', lines: [
       `全勢力兵力 ${totalForces}（家臣團 ${retainerForces}＋城兵 ${castleForces}＋農民兵 ${peasantForces}）`,
       `城兵上限合計 ${castleForcesCap(g)}（城等級×500）；軍糧 ${player(g).militarySupply}`,
-      ...(m.units.length ? m.units.map(u => `${u.kind} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
+      ...(m.units.length ? m.units.map(u => `${unitDisplayName(g, u)} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
       '戰果紀錄請至軍奉行「戰報」查看。'],
       actions: [
         { id: 'recruit', label: '召集', fields: [{ name: 'districtId', label: '郡',
@@ -225,11 +238,11 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
           { name: 'route', label: '進軍路線', options: [{value:'直進',label:'直進'},{value:'迂迴',label:'迂迴'}] },
           { name: 'costShareHouse', label: '本家軍費分擔比例（0–1）', type: 'number', value: 1 }] },
         { id: 'estimate', label: '戰前評定（文字勝率）', fields: [
-          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.kind}${u.troops}人` })) },
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${unitDisplayName(g, u)}${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] },
         { id: 'battle', label: '攻擊（野戰/圍城/攻城）', fields: [
-          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${u.kind}${u.troops}人` })) },
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${unitDisplayName(g, u)}${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
       note: '戰前評定：依兵力、主副將能力、士氣、路線與城防計算，勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
