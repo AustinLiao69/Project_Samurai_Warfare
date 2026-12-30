@@ -348,13 +348,19 @@ function renderRetainerPanel(message) {
          <span class="ret-rank rank-${x.rank}">${x.rank}</span>
          <strong>${x.name}</strong><span class="ret-meta">${x.lineage}・兵力 ${x.forces}` +
          `${x.children && x.children.length ? `・團總兵力 ${x.groupForces}` : ''}</span>` +
-         (x.rank !== '大名'
+         (!['大名','直臣'].includes(x.rank)
            ? `<button class="ret-dismiss" data-dismiss="${x.id}" data-superior="${x.superiorId}">解除</button>` : '') +
        '</div>').join('') +
     (ronin.length ? '<h3>浪人</h3>' + ronin.map(x =>
       `<div class="ret-node"><span class="ret-rank">${x.rank}</span><strong>${x.name}</strong>` +
       `<span class="ret-meta">${x.lineage}</span></div>`).join('') : '') +
     '</div>' +
+    '<form id="foundForm" class="ret-form"><h3>成立家臣團（限家老級以上）</h3>' +
+    '<label>家臣（直臣）<select id="fdCandidate">' +
+      direct.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('') +
+    '</select></label>' +
+    '<label>職位<select id="fdRank"><option value="家老">家老</option><option value="宿老">宿老</option></select></label>' +
+    '<button type="submit">成立家臣團</button></form>' +
     '<form id="appointForm" class="ret-form"><h3>任命</h3>' +
     '<label>家臣（直臣/浪人）<select id="apCandidate">' +
       candidates.map(x => `<option value="${x.id}">${x.name}（${x.rank}・${x.lineage}）</option>`).join('') +
@@ -372,6 +378,15 @@ function renderRetainerPanel(message) {
     rankSel.innerHTML = ranks.map(rk => `<option value="${rk}">${rk}（兵力 ${retainerTree.forceCap[rk]}）</option>`).join('');
   };
   supSel.onchange = fillRanks; fillRanks();
+  $('#foundForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const daimyo = flat.find(x => x.rank === '大名');
+    const r = await post('/api/retainers/appoint', {
+      actorId: daimyo.id, superiorId: daimyo.id,
+      retainerId: $('#fdCandidate').value, newRank: $('#fdRank').value });
+    if (r.tree) retainerTree = r.tree;
+    renderRetainerPanel(r.message);
+  };
   $('#appointForm').onsubmit = async (e) => {
     e.preventDefault();
     const r = await post('/api/retainers/appoint', {
