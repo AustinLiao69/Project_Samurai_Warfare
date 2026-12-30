@@ -1,6 +1,6 @@
 'use strict';
 // 情報模組（0008 / SRS_0008 FR-INT-I-001~016）：忍者、六種任務、層級情報、
-// 成功率公式、情報真假、防諜、情報府/浪人忍者（骨架）、朝廷/幕府情報。
+// 成功率公式、情報真假、防諜、忍者里/浪人忍者（骨架）、朝廷/幕府情報。
 const intrigue = require('./intrigue');
 const LABEL = '情報（0008）';
 const BASE_RATE = { 1: 40, 2: 55, 3: 65, 4: 75, 5: 85 };
@@ -127,7 +127,7 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
       ...i.ninjas.map(n => `${n.name} Lv${n.level} 專精${n.specialization} ${n.available ? '待命' : '任務中'}${n.exposed ? '（身分暴露）' : ''}`),
       ...i.missions.map(m => `任務 ${m.type} 剩 ${m.turnsLeft} 回合（成功率 ${m.rate}%）`),
       ...Object.entries(i.intel).flatMap(([fid, v]) => v.reports.map(r => `情報：${r.text}`)),
-      `防諜等級 ${i.counterIntelLevel}、情報府 Lv${i.agencyLevel}`],
+      `防諜等級 ${i.counterIntelLevel}、忍者里 Lv${i.agencyLevel}`],
       actions: [
         { id: 'dispatch', label: '派遣忍者', fields: [
           { name: 'ninjaId', label: '忍者', options: i.ninjas.map(n => ({ value: n.id, label: `${n.name} Lv${n.level}` })) },
@@ -143,11 +143,11 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
               .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
         { id: 'report', label: '情報彙報', fields: [] },
         { id: 'counter', label: '設置防諜網（耗金200）', fields: [] },
-        { id: 'agency', label: '升級情報府（耗金500）', fields: [] },
+        { id: 'agency', label: '升級忍者里（耗金500）', fields: [] },
         { id: 'hire', label: '雇用浪人忍者（耗金300，一次性）', fields: [] }],
       note: '刺探情報有假情報機率；任務需回合數，期間忍者不可再派遣。' }; },
   action(g, id, body) { const i = ensure(g); const f = g.factions.find(x => x.id === g.playerFactionId);
-    if (id === 'report') return { success:true, implemented:true, message:`忍者 ${i.ninjas.length} 名、任務 ${i.missions?i.missions.length:0} 件、防諜 ${i.counterLevel||0}、情報府 Lv${i.agencyLevel||1}` };
+    if (id === 'report') return { success:true, implemented:true, message:`忍者 ${i.ninjas.length} 名、任務 ${i.missions?i.missions.length:0} 件、防諜 ${i.counterLevel||0}、忍者里 Lv${i.agencyLevel||1}` };
     if (id === 'dispatch') return dispatch(g, { ...body, targetRetainerId: body.targetRetainerId || null });
     if (id === 'probe_impression') {
       const ninja = i.ninjas.find(n => n.id === body.ninjaId);
@@ -162,7 +162,7 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
     if (id === 'agency') { if (f.gold < 500) return fail('金錢不足');
       f.gold -= 500; i.agencyLevel++;
       i.ninjas.forEach(n => { if (n.level < Math.min(5, 2 + i.agencyLevel)) n.level++; });
-      return { success: true, implemented: true, message: `情報府升至 Lv${i.agencyLevel}，忍者等級提升` }; }
+      return { success: true, implemented: true, message: `忍者里升至 Lv${i.agencyLevel}，忍者等級提升` }; }
     if (id === 'hire') { if (f.gold < 300) return fail('金錢不足');
       f.gold -= 300; const n = { id: `ronin_ninja_${++i.seq}`, name: '浪人忍者', level: 4,
         specialization: '暗殺', available: true, exposed: false, oneTime: true };
