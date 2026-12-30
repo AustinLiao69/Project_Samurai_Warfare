@@ -106,6 +106,31 @@ const POLITICS_DISPATCH = {
   manage_retainers: (sub, body) => retainer.manageRetainers(game.data, sub, body),
   grant_territory: (sub, body) => body.territoryId ? territory.grantTerritory(game.data, body.territoryId, body.retainerId) : territory.governDistrict(game.data),
 };
+app.post('/api/dev/:action', (req, res) => {
+  if (!requireGame(res)) return;
+  const g = gameState.get(); const f = g.factions.find(x => x.id === g.playerFactionId);
+  const b = req.body || {}; const r = g.retainers.find(x => x.id === b.retainerId);
+  const act = req.params.action;
+  if (act === 'resource') { f.gold += Number(b.gold)||0; f.militarySupply += Number(b.supply)||0; f.prestige = (f.prestige||0)+(Number(b.prestige)||0); }
+  else if (act === 'time') { g.month += Number(b.months)||0; while (g.month > 12) { g.month -= 12; g.year++; } }
+  else if (act === 'retainer' && r) { if (b.loyalty != null) r.loyalty = Number(b.loyalty);
+    if (b.forces != null) r.currentForces = Number(b.forces); if (b.rank) r.rank = b.rank;
+    if (b.superiorId !== undefined) r.superiorId = b.superiorId || null; }
+  else if (act === 'add_retainer') g.retainers.push({ id: 'dev_'+Date.now(), name: b.name||'新家臣', factionId: g.playerFactionId,
+    rank: b.rank||'直臣', lineage: '外樣', superiorId: null, currentForces: Number(b.forces)||500, loyalty: 70, role: null,
+    abilities: { military:50, intelligence:50, politics:50, charisma:50 } });
+  else if (act === 'remove_retainer' && r) g.retainers = g.retainers.filter(x => x.id !== r.id);
+  else if (act === 'court_title') { f.courtTitles = f.courtTitles || [];
+    if (b.title && !f.courtTitles.includes(b.title)) f.courtTitles.push(b.title);
+    if (b.remove) f.courtTitles = f.courtTitles.filter(t => t !== b.remove); }
+  else if (act === 'shogunate_title') { f.shogunateTitles = f.shogunateTitles || [];
+    if (b.title && !f.shogunateTitles.includes(b.title)) f.shogunateTitles.push(b.title);
+    if (b.remove) f.shogunateTitles = f.shogunateTitles.filter(t => t !== b.remove); }
+  else if (act === 'relation') { g.diplomacy = g.diplomacy || { relations: {}, alliances: [] };
+    g.diplomacy.relations[b.factionId] = Number(b.value); }
+  else return res.status(400).json({ success:false, message:'未知開發者操作' });
+  res.json({ success:true, message:'開發者調整完成', courtTitles: f.courtTitles||[], shogunateTitles: f.shogunateTitles||[] });
+});
 app.get('/api/politics', (req, res) => res.json({ menu: POLITICS_MENU }));
 app.post('/api/politics/:id', (req, res) => {
   if (!requireGame(res)) return;

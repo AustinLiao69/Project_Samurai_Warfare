@@ -258,6 +258,8 @@ $('#endTurn').onclick = async () => {
 // 常駐命令列 8 項
 function buildCommandBar() {
   const bar = $('#settingsMenu'); if (!bar) return; bar.innerHTML = '';
+  const devBtn = document.createElement('button'); devBtn.textContent = '開發者選項';
+  devBtn.onclick = () => openDevOptions(); bar.appendChild(devBtn);
   commandBar.forEach(cmd => {
     const btn = document.createElement('button');
     btn.textContent = cmd.label;
@@ -534,4 +536,26 @@ async function openPerson(id) {
     `<li>負責工作 ${p.works.length ? p.works.join('、') : '無'}</li>` +
     `<li>下屬 ${p.subordinates.length ? p.subordinates.map(x => x.name + '（' + x.rank + '）').join('、') : '無'}</li>` +
     '</ul>');
+}
+
+async function openDevOptions() {
+  const info = await api('/api/info/retainers');
+  const rets = (info.retainers||[]).map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('');
+  showDialog('開發者選項', `
+    <p>資源 金<input id="dvGold" type="number" value="1000"> 軍糧<input id="dvSupply" type="number" value="0"> 威信<input id="dvPrestige" type="number" value="0"> <button id="dvRes">調整</button></p>
+    <p>時間 跳月<input id="dvMonths" type="number" value="1"> <button id="dvTime">跳轉</button></p>
+    <p>家臣 <select id="dvRet">${rets}</select> 忠誠<input id="dvLoy" type="number" value="70"> 兵力<input id="dvForces" type="number" value="1000"> <button id="dvRetGo">調整</button> <button id="dvRetDel">移除</button></p>
+    <p>新增家臣 <input id="dvName" placeholder="名字"> <button id="dvAdd">新增</button></p>
+    <p>朝廷官職 <input id="dvCourt" placeholder="例 從六位下"> <button id="dvCourtGo">發放</button></p>
+    <p>幕府官職 <input id="dvShog" placeholder="例 管領"> <button id="dvShogGo">發放</button></p>
+    <p class="ret-msg" id="dvMsg"></p>`);
+  const msg = async (act, body) => { const r = await post('/api/dev/'+act, body);
+    document.querySelector('#dvMsg').textContent = r.message || '完成'; loadAllPages(); };
+  document.querySelector('#dvRes').onclick = () => msg('resource', { gold:+dvGold.value, supply:+dvSupply.value, prestige:+dvPrestige.value });
+  document.querySelector('#dvTime').onclick = () => msg('time', { months:+dvMonths.value });
+  document.querySelector('#dvRetGo').onclick = () => msg('retainer', { retainerId:dvRet.value, loyalty:+dvLoy.value, forces:+dvForces.value });
+  document.querySelector('#dvRetDel').onclick = () => msg('remove_retainer', { retainerId:dvRet.value });
+  document.querySelector('#dvAdd').onclick = () => msg('add_retainer', { name:dvName.value });
+  document.querySelector('#dvCourtGo').onclick = () => msg('court_title', { title:dvCourt.value });
+  document.querySelector('#dvShogGo').onclick = () => msg('shogunate_title', { title:dvShog.value });
 }
