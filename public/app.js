@@ -403,14 +403,18 @@ function renderRetainerPanel(message) {
 const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
 function buildModuleMenu() {
+  const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
+    politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
+      const b = document.createElement('button'); b.textContent = item.label;
+      b.onclick = () => openPoliticsPage(item); karo.appendChild(b);
+    });
+    { const b = document.createElement('button'); b.textContent = '家臣團';
+      b.onclick = () => { goToPage('page-retainer'); openRetainerPanel(); }; karo.appendChild(b); }
+    { const b = document.createElement('button'); b.textContent = '工作分配';
+      b.onclick = () => { goToPage('page-work'); openModulePanel('work'); }; karo.appendChild(b); }
+  }
   const box = $('#moduleMenu'); if (!box) return; box.innerHTML = '';
-  politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {
-    const b = document.createElement('button'); b.textContent = item.label;
-    b.onclick = () => openPoliticsPage(item); box.appendChild(b);
-  });
-  { const b = document.createElement('button'); b.textContent = '家臣團';
-    b.onclick = () => { goToPage('page-retainer'); openRetainerPanel(); }; box.appendChild(b); }
-  HOME_BUTTONS.forEach(([name, label]) => {
+  HOME_BUTTONS.filter(([name]) => name !== 'work').forEach(([name, label]) => {
     const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { goToPage('page-' + name); openModulePanel(name); }; box.appendChild(b);
   });
