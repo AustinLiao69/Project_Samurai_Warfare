@@ -266,6 +266,26 @@ async function openPoliticsPage(item, sub) {
     };
     return;
   }
+  if (item.id === 'hold_ceremony') {
+    const info = await api('/api/info/retainers');
+    body.innerHTML = `<label>主持人 <select id="polHost"><option value="">（無主持人）</option>${(info.retainers||[]).filter(x=>x.rank!=='大名').map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
+      '<label>規模 <select id="polScale"><option>小</option><option selected>中</option><option>大</option></select></label>' +
+      `<button class="action-link" id="polGo">舉行${sub}</button>`;
+    body.querySelector('#polGo').onclick = async () => {
+      const hostId = body.querySelector('#polHost').value || undefined;
+      const scale = body.querySelector('#polScale').value;
+      const hostName = body.querySelector('#polHost').selectedOptions[0].textContent;
+      showDialog('確認執行', `<p>舉行${sub}，主持人${hostName}，規模${scale}</p>`, [
+        { label: '取消' },
+        { label: '確定', onClick: async () => {
+          const r = await post('/api/politics/hold_ceremony', { sub, kind: sub, hostId, scale });
+          showDialog('儀式結果', `<p>${(r.result||{}).message || '完成'}</p>`);
+          loadAllPages();
+        } },
+      ]);
+    };
+    return;
+  }
   body.innerHTML = '<p class="ret-meta">執行中…</p>';
   let r; try { r = await post(`/api/politics/${item.id}`, { sub }); }
   catch (e) { showDialog('結果','<p>執行失敗，請重新整理再試</p>'); return; }

@@ -102,3 +102,81 @@ test('0013 共用流程 loading：API 執行中顯示、完成或失敗都關閉
   assert.ok(css.includes('#loading'));
   assert.ok(css.includes('.loading-spinner'));
 });
+
+const territory = require('../modules/territory');
+const faction = require('../modules/faction');
+const diplomacy = require('../modules/diplomacy');
+function fixture() {
+  return { currentTurn: 3, playerFactionId: 'oda',
+    factions: [{ id: 'oda', name: '織田家', gold: 3000, militarySupply: 0, daimyoId: 'nobu' },
+      { id: 'ima', name: '今川家', gold: 1000, daimyoId: 'yoshi' }],
+    retainers: [
+      { id: 'nobu', name: '織田信長', rank: '大名', factionId: 'oda', lineage: '一門', loyaltyValue: 100, eval: { military: 90, strategy: 80, politics: 80, charisma: 90 } },
+      { id: 'a', name: '甲', rank: '家老', factionId: 'oda', lineage: '譜代', superiorId: 'nobu', loyaltyValue: 60, currentForces: 2000, eval: { military: 80, strategy: 70, politics: 75, charisma: 100 } },
+      { id: 'b', name: '乙', rank: '直臣', factionId: 'oda', lineage: '外樣', superiorId: 'a', loyaltyValue: 60, currentForces: 1000, eval: { military: 50, strategy: 50, politics: 50, charisma: 25 } },
+      { id: 'yoshi', name: '今川義元', rank: '大名', factionId: 'ima', eval: { military: 60, politics: 60, charisma: 60 } }],
+    provinces: [
+      { id: 'owari', name: '尾張', factionId: 'oda', holderId: 'nobu', castles: [{ id: 'c1', name: '清洲城', level: 2, districts: [
+        { id: 'd1', name: '愛知郡', type: '農業', output: 100, loyalty: 50, garrison: 100, facilities: [] },
+        { id: 'd2', name: '春日井郡', type: '商業', output: 100, loyalty: 50, garrison: 100, facilities: [] }] }] },
+      { id: 'suruga', name: '駿河', factionId: 'ima', holderId: 'yoshi', castles: [{ id: 'c2', name: '駿府城', level: 2, districts: [
+        { id: 'd3', name: '安倍郡', type: '農業', output: 100, loyalty: 50, garrison: 100, facilities: [] }] }] }] };
+}
+
+test('0013 F010 儀式主持人魅力與規模影響成本/效果，UI 有主持人規模確認', () => {
+  const rs = politics.ceremony(fixture(), '慶賀', { hostId: 'b', scale: '小' });
+  const rb = politics.ceremony(fixture(), '慶賀', { hostId: 'a', scale: '大' });
+  assert.ok(rb.cost > rs.cost && rb.moraleDelta > rs.moraleDelta);
+  assert.ok(rb.message.includes('主持人甲') && rb.message.includes('規模大'));
+  const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+  assert.ok(app.includes('polHost') && app.includes('polScale') && app.includes('儀式結果'));
+});
+
+test('0013 成長寫入觸發點：視察/儀式/使者', () => {
+  const x = fixture();
+  const first = politics.inspect(x, 'd1', { companionId: 'a' });
+  politics.inspect(x, 'd1', { companionId: 'a', choice: first.choices[0].label });
+  assert.ok(x.retainers[1].growth.some(s => s.includes('政治')));
+  politics.ceremony(x, '茶會', { hostId: 'a', scale: '中' });
+  assert.ok(x.retainers[1].growth.some(s => s.includes('魅力')));
+  diplomacy.act(x, 'envoy', { factionId: 'ima', envoyId: 'b' });
+  assert.ok(x.retainers[2].growth.some(s => s.includes('魅力')));
+});
+
+test('0013 F013 勝率含副將與路線', () => {
+  const x = fixture();
+  x.military = { units: [{ id: 'u1', kind: '家臣團', troops: 3000, commanderId: 'a', viceId: 'b', route: '迂迴', morale: 80, status: '出兵中' }], battles: [], seq: 1 };
+  const r = military.estimateBattle(x, { unitId: 'u1', targetType: 'district', targetId: 'd3', mode: 'field' });
+  assert.ok(r.message.includes('副將乙') && r.message.includes('路線迂迴') && !r.message.includes('%'));
+});
+
+test('0013 F019 運輸路線損耗與同郡拒絕', () => {
+  const t = territory.panel(fixture()).actions.find(a => a.id === 'transport');
+  assert.ok(t.fields.some(f => f.name === 'route') && t.fields.some(f => f.name === 'fromDistrictId'));
+  const water = territory.action(fixture(), 'transport', { amount: 100, route: '水路', fromDistrictId: 'd1', toDistrictId: 'd2' });
+  const land = territory.action(fixture(), 'transport', { amount: 100, route: '陸路', fromDistrictId: 'd1', toDistrictId: 'd2' });
+  const mountain = territory.action(fixture(), 'transport', { amount: 100, route: '山路', fromDistrictId: 'd1', toDistrictId: 'd2' });
+  assert.ok(water.loss < land.loss && land.loss < mountain.loss);
+  assert.ok(water.message.includes('水路') && water.message.includes('愛知郡'));
+  assert.equal(territory.action(fixture(), 'transport', { amount: 100, fromDistrictId: 'd1', toDistrictId: 'd1' }).success, false);
+});
+
+test('0013 F021 派系會談結果：本派升他派降寫明人數', () => {
+  const x = fixture(); faction.ensureAll(x);
+  const leader = x.retainers[1].faction.leader;
+  const before = x.retainers[1].loyaltyValue;
+  const r = faction.action(x, 'meeting', { leaderFaction: leader });
+  assert.equal(r.success, true);
+  assert.ok(r.members >= 1 && r.message.includes('忠誠+3') && r.message.includes('忠誠-1'));
+  assert.ok(x.retainers[1].loyaltyValue > before);
+  assert.equal(faction.action(fixture(), 'meeting', { leaderFaction: '不存在派' }).success, false);
+});
+
+test('0013 F018 使者魅力加成與拒絕大名/無使者', () => {
+  const rh = diplomacy.act(fixture(), 'envoy', { factionId: 'ima', envoyId: 'a' });
+  const rl = diplomacy.act(fixture(), 'envoy', { factionId: 'ima', envoyId: 'b' });
+  assert.ok(rh.bonus > rl.bonus);
+  assert.ok(rh.message.includes('使者甲') && rh.message.includes('關係50→'));
+  assert.equal(diplomacy.act(fixture(), 'envoy', { factionId: 'ima', envoyId: 'nobu' }).success, false);
+  assert.equal(diplomacy.act(fixture(), 'envoy', { factionId: 'ima' }).success, false);
+});
