@@ -8,7 +8,19 @@ const evaluation = require('./evaluation');
 const LABEL = '軍事（0006）';
 const MARU = ['城門區（外郭）', '三之丸', '二之丸', '一之丸', '本丸'];
 const fail = m => ({ success: false, implemented: true, message: m });
-function ensure(g) { g.military = g.military || { units: [], battles: [], seq: 0 }; return g.military; }
+function ensure(g) {
+  g.military = g.military || { units: [], battles: [], seq: 0 };
+  g.military.units = g.military.units || []; g.military.battles = g.military.battles || [];
+  g.military.seq = g.military.seq || 0;
+  // 舊存檔遷移：g.armies（地圖標示）併入 military.units 後刪除，軍勢只留單軌（0014）
+  if (Array.isArray(g.armies)) {
+    for (const a of g.armies) if (!g.military.units.some(u => u.id === a.id))
+      g.military.units.push({ kind: '家臣團', status: '待命', morale: 80, ...a });
+    delete g.armies;
+  }
+  for (const u of g.military.units) if (!u.factionId) u.factionId = g.playerFactionId;
+  return g.military;
+}
 function player(g) { return g.factions.find(f => f.id === g.playerFactionId); }
 function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
   const found = territory.findDistrict(g, districtId);
@@ -19,6 +31,7 @@ function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
   d.recruiting = true; d.agriculturePenalty = true; // 下一期農業收成下滑
   const m = ensure(g);
   const unit = { id: `unit_${++m.seq}`, kind: '農兵', troops: amount, districtId,
+    factionId: g.playerFactionId, provinceId: found.province.id, scouted: true,
     status: '集結中', readyTurn: g.currentTurn + 1, morale: 60, commanderId: null };
   m.units.push(unit);
   return { success: true, implemented: true, unit,
@@ -35,7 +48,9 @@ function deploy(g, { commanderId, viceId, route, costShareHouse }) { // FR-MIL-0
   const total = retainer.calculateAllForces(g);
   const share = costShareHouse == null ? 1 : Math.max(0, Math.min(1, Number(costShareHouse)));
   const m = ensure(g);
+  const home = g.provinces.find(p => p.factionId === g.playerFactionId);
   const unit = { id: `unit_${++m.seq}`, kind: '家臣團', troops, commanderId,
+    factionId: g.playerFactionId, provinceId: home ? home.id : null, scouted: true,
     status: '出兵中', viceId: viceId||null, route: route||'直進', morale: 80, costShareHouse: share, deployedTurn: g.currentTurn };
   m.units.push(unit);
   if (share < 1) intrigue.applyLoyaltyDelta(g, commanderId,

@@ -6,6 +6,7 @@ const GamePhase = Object.freeze({
   MAIN_MENU: 'MAIN_MENU', POLITICS: 'POLITICS', MILITARY: 'MILITARY',
   COUNCIL: 'COUNCIL', INTELLIGENCE: 'INTELLIGENCE', TURN_END: 'TURN_END',
 });
+// diplomacy/military 以 lazy require 載入，避免與 retainer→gameState 循環相依
 const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '奉行眾階段', MILITARY: '軍事階段',
   COUNCIL: '評議階段', INTELLIGENCE: '情報階段', TURN_END: '回合結束' };
 
@@ -55,6 +56,16 @@ class GameState {
   get inGame() { return !!this.data; }
 
   startGame(gameData) {
+    // 舊存檔 schema 遷移（0014）：abilities→eval、外交/軍勢雙軌併入單軌
+    for (const r of gameData.retainers || []) {
+      if (r.abilities) {
+        if (!r.eval) r.eval = { military: r.abilities.military ?? 50, strategy: r.abilities.intelligence ?? 50,
+          politics: r.abilities.politics ?? 50, charisma: r.abilities.charisma ?? 50 };
+        delete r.abilities;
+      }
+    }
+    require('../modules/diplomacy').ensure(gameData);
+    require('../modules/military').ensure(gameData);
     this.data = gameData;
     this.phase = GamePhase.POLITICS;
     this.mapMode = MapMode.FACTION;
@@ -93,7 +104,7 @@ class GameState {
       const owner = this.faction(p.factionId);
       let color, badge;
       if (this.mapMode === MapMode.DIPLOMACY) {
-        const rel = p.factionId === player.id ? 'neutral' : (player.diplomacy[p.factionId] || 'neutral');
+        const rel = p.factionId === player.id ? 'neutral' : require('../modules/diplomacy').statusFor(this.data, p.factionId);
         color = p.factionId === player.id ? player.color : DIPLOMACY_COLOR[rel];
         badge = p.factionId === player.id ? '自家領' : DIPLOMACY_LABEL[rel];
       } else if (this.mapMode === MapMode.TERRITORY) {
@@ -106,7 +117,9 @@ class GameState {
       return { id: p.id, name: p.name, factionId: p.factionId, factionName: owner.name,
         color, badge, castleCount: p.castles.length };
     });
-    const armies = this.data.armies.map(a => {
+    const armies = require('../modules/military').ensure(this.data).units
+      .filter(a => (a.troops || 0) > 0 && a.status !== '撤退' && a.provinceId)
+      .map(a => {
       const own = a.factionId === this.data.playerFactionId;
       if (own || a.scouted) {
         return { id: a.id, rumor: false, provinceId: a.provinceId,
