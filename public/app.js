@@ -144,7 +144,7 @@ function buildPolitics() {
       addBtn('朝廷情報', () => runCommand('court_info'));
       addBtn('幕府情報', () => runCommand('shogunate_info'));
       addBtn('武將情報', () => runCommand('retainer_info')); }
-    if (name === '取次') addBtn('勢力情報', () => openInfo('faction_info'));
+    if (name === '取次') addBtn('外交', () => { goToPage('page-diplomacy'); openModulePanel('diplomacy'); });
     if (name === '兵糧奉行') addBtn('領國軍糧', () => { goToPage('page-territory'); openModulePanel('territory'); });
     head.onclick = () => { subBox.hidden = !subBox.hidden; };
     box.append(head, subBox);
@@ -400,8 +400,8 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價']];
-const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '戰後處置'], ['evaluation', '武將評價']];
+const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國'], ['military', '軍事'], ['intelligence', '忍者'], ['postwar', '戰後處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
+const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '戰後處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
     politicsMenu.filter(i => ['manage_retainers','grant_territory'].includes(i.id)).forEach(item => {

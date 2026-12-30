@@ -1,0 +1,35 @@
+'use strict';
+// 外交：取次負責，勢力關係與談判
+function ensure(g) {
+  if (!g.diplomacy) g.diplomacy = { relations: {} };
+  for (const f of g.factions) if (f.id !== g.playerFactionId && g.diplomacy.relations[f.id] == null)
+    g.diplomacy.relations[f.id] = 50;
+  return g.diplomacy;
+}
+function panel(g) {
+  const d = ensure(g);
+  const others = g.factions.filter(f => f.id !== g.playerFactionId);
+  return { title: '外交', lines: others.map(f =>
+    `${f.name}（${f.daimyoName || ''}）關係 ${d.relations[f.id]} ${d.relations[f.id] >= 70 ? '友好' : d.relations[f.id] <= 30 ? '敵對' : '中立'}`),
+    note: '取次負責外交談判與對外聯絡；贈禮可改善關係。',
+    actions: [{ id: 'gift', label: '贈禮', fields: [
+      { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) },
+      { name: 'gold', label: '金', type: 'number', value: 100 }] },
+    { id: 'envoy', label: '派遣使者', fields: [
+      { name: 'factionId', label: '勢力', options: others.map(f => ({ value: f.id, label: f.name })) }] }] };
+}
+function act(g, action, body) {
+  const d = ensure(g); const fid = body && body.factionId;
+  if (!fid || d.relations[fid] == null) return { success: false, message: '找不到該勢力' };
+  if (action === 'gift') {
+    const gold = Math.max(0, Number(body.gold) || 0);
+    const me = g.factions.find(f => f.id === g.playerFactionId);
+    if (me.gold < gold) return { success: false, message: '金不足' };
+    me.gold -= gold; d.relations[fid] = Math.min(100, d.relations[fid] + Math.floor(gold / 20));
+    return { success: true, message: `贈禮 ${gold} 金，關係提升` };
+  }
+  if (action === 'envoy') { d.relations[fid] = Math.min(100, d.relations[fid] + 5);
+    return { success: true, message: '使者已派遣，關係小幅提升' }; }
+  return { success: false, message: '未知外交操作' };
+}
+module.exports = { panel, act, action: act, ensure };
