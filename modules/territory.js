@@ -159,7 +159,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡');
       if (f.gold<100) return fail('金不足'); f.gold-=100; found.d.loyalty=Math.min(100,found.d.loyalty+10);
       return {success:true,implemented:true,message:`安撫${found.d.name}，民心${found.d.loyalty}`} ; }
-    if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
+    if(id==='dismiss_daikan'){const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found||!found.d.daikanId) return fail('該郡無代官'); found.d.daikanId=null; return {success:true,implemented:true,message:`解除${found.d.name}代官`};} if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
       if(!found) return fail('找不到郡');
       const dup=ownDistricts(g).find(({d})=>d.id!==body.districtId && d.daikanId===body.retainerId);
       if (dup) return fail(`該家臣已是${dup.d.name}代官，不能重複`);

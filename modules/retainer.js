@@ -173,7 +173,7 @@ module.exports = {
   getRetainer, getAll, tree, appoint, dismiss, setForces,
   canAppoint: (g, s, r) => canAppoint(g, s, r).ok,
   groupTotalForces, calculateAllForces, maxGroupForces, isInSameChain,
-  assignRole(gameData, retainerId, role, opts) {
+  assignRole(gameData, retainerId, role, opts) { if(role==='解除奉行'){const r=getRetainer(gameData,retainerId); if(!r||!r.role) return fail('該家臣無奉行職位'); const old=r.role; r.role=null; return ok(`解除${r.name}的${old}`);}
     if (!retainerId || !role) return ok('任命：請選擇家臣與職位', { tree: tree(gameData) });
     const r = getRetainer(gameData, retainerId);
     if (!r) return fail('找不到該家臣');
