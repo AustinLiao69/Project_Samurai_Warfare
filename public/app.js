@@ -156,6 +156,7 @@ function ensurePage(id, title) {
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
   el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
   return el;
 }
 async function openPoliticsPage(item, sub) {
@@ -462,6 +463,7 @@ function renderRetainerPanel(message) {
       renderRetainerPanel(r.message);
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
   el.querySelectorAll('[data-person]').forEach(b => b.onclick = () => openPerson(b.dataset.person));
   el.querySelectorAll('[data-toggle-node]').forEach(b => b.onclick = () => {
     const open = b.getAttribute('aria-expanded') === 'true';
@@ -511,15 +513,19 @@ function renderModulePanel(name, panel, message) {
         ? `<label>${f.label}<select name="${f.name}">` +
           f.options.map(o => `<option value="${o.value}">${o.label}</option>`).join('') + '</select></label>'
         : `<label>${f.label}<input name="${f.name}" ${f.type ? `type="${f.type}"` : ''} ${f.value != null ? `value="${f.value}"` : ''}></label>`).join('') +
-      '<button type="submit">執行</button></form>').join('');
+      '<button type="submit">下一步</button><button type="button" class="wizard-cancel">取消</button></form>').join('');
   el.querySelectorAll('.mod-form').forEach(form => form.onsubmit = async (e) => {
     e.preventDefault();
     const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
+    const label = form.querySelector('h3').textContent;
+    const summary = [...form.querySelectorAll('label')].map(l => l.textContent.trim()).join('、');
+    if (!confirm(`確認執行「${label}」？\n${summary}`)) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
     renderModulePanel(name, r.panel || panel, r.message);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => goToPage('page-home'));
 }
 
 async function openPerson(id) {
