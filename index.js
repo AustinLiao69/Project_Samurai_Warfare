@@ -112,13 +112,13 @@ app.post('/api/dev/:action', (req, res) => {
   const b = req.body || {}; const r = g.retainers.find(x => x.id === b.retainerId);
   const act = req.params.action;
   if (act === 'resource') { f.gold += Number(b.gold)||0; f.militarySupply += Number(b.supply)||0; f.prestige = (f.prestige||0)+(Number(b.prestige)||0); }
-  else if (act === 'time') { g.month += Number(b.months)||0; while (g.month > 12) { g.month -= 12; g.year++; } }
-  else if (act === 'retainer' && r) { if (b.loyalty != null) r.loyalty = Number(b.loyalty);
+  else if (act === 'time') { g.currentMonth += Number(b.months)||0; while (g.currentMonth > 12) { g.currentMonth -= 12; g.currentYear++; } while (g.currentMonth < 1) { g.currentMonth += 12; g.currentYear--; } delete g.year; delete g.month; }
+  else if (act === 'retainer' && r) { if (b.loyalty != null) { r.loyaltyValue = Math.max(0,Math.min(100,Number(b.loyalty))); delete r.loyalty; }
     if (b.forces != null) r.currentForces = Number(b.forces); if (b.rank) r.rank = b.rank;
     if (b.superiorId !== undefined) r.superiorId = b.superiorId || null; }
   else if (act === 'add_retainer') g.retainers.push({ id: 'dev_'+Date.now(), name: b.name||'新家臣', factionId: g.playerFactionId,
-    rank: b.rank||'直臣', lineage: '外樣', superiorId: null, currentForces: Number(b.forces)||500, loyalty: 70, role: null,
-    abilities: { military:50, intelligence:50, politics:50, charisma:50 } });
+    rank: b.rank||'直臣', lineage: '外樣', superiorId: null, currentForces: Number(b.forces)||500, loyaltyValue: 70, role: null, territoryIds: [],
+    eval: { military:50, strategy:50, politics:50, charisma:50 } });
   else if (act === 'remove_retainer' && r) g.retainers = g.retainers.filter(x => x.id !== r.id);
   else if (act === 'court_title') { f.courtTitles = f.courtTitles || [];
     if (b.title && !f.courtTitles.includes(b.title)) f.courtTitles.push(b.title);
