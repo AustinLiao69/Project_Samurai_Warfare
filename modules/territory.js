@@ -171,6 +171,9 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
           { name: 'districtId', label: '郡', options: dOpts },
           { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
             .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
+        { id: 'dismiss_daikan', label: '解除代官', fields: [
+          { name: 'districtId', label: '郡（現任代官）', options: own.map(({ d, c }) => ({ value: d.id,
+            label: `${c.name}・${d.name}（代官：${d.daikanId ? (g.retainers.find(r=>r.id===d.daikanId)||{}).name : '無代官'}）` })) }] },
         { id: 'policy', label: '郡政方針', fields: [{ name: 'districtId', label: '郡', options: dOpts },
           { name: 'policy', label: '方針', options: ['農業','商業','軍事','民心'].map(x=>({value:x,label:x})) }] },
         { id: 'project', label: '長期工程（治水/開墾/築城）', fields: [{ name: 'districtId', label: '郡', options: dOpts },
@@ -203,7 +206,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
       const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡');
       if (f.gold<100) return fail('金不足'); f.gold-=100; found.d.loyalty=Math.min(100,found.d.loyalty+10);
       return {success:true,implemented:true,message:`安撫${found.d.name}，民心${found.d.loyalty}`} ; }
-    if(id==='dismiss_daikan'){const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found||!found.d.daikanId) return fail('該郡無代官'); found.d.daikanId=null; return {success:true,implemented:true,message:`解除${found.d.name}代官`};} if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
+    if(id==='dismiss_daikan'){const found=ownDistricts(g).find(({d})=>d.id===body.districtId); if(!found) return fail('找不到郡'); if(!found.d.daikanId) return fail(`${found.d.name}無代官，無須解除`); const former=g.retainers.find(r=>r.id===found.d.daikanId); found.d.daikanId=null; return {success:true,implemented:true,message:`解除${found.d.name}代官${former?former.name:''}，改由大眾臉文官代理`};} if (id === 'assign_daikan') { const found=ownDistricts(g).find(({d})=>d.id===body.districtId);
       if(!found) return fail('找不到郡');
       const dup=ownDistricts(g).find(({d})=>d.id!==body.districtId && d.daikanId===body.retainerId);
       if (dup) return fail(`該家臣已是${dup.d.name}代官，不能重複`);

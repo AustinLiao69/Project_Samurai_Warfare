@@ -193,7 +193,7 @@ app.get('/api/info/:kind', (req, res) => {
 const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel(g);
   return { ...p, title, lines: title === '領國治理' ? p.lines : title === '領國財政' ? territory.financeLines(g) : title === '領國軍糧' ? territory.supplyLines(g) : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
   action: (g, id, body) => territory.action(g, id, body) });
-const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
+const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','dismiss_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
   territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
   territory_supply: territoryView('領國軍糧', ['buy_supply','transport','requisition']),
   military, battle_report: { panel: g => military.battleReportPanel(g),
