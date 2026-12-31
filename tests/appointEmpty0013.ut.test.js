@@ -8,7 +8,7 @@ test('任命沒人可選跳對話框通知',()=>{
   assert.ok(/candidates\.length/.test(app), 'checks candidates');
 });
 test('任命空名單不送出API',()=>{
-  const i=app.indexOf("$('#appointForm').onsubmit");
+  const i=app.indexOf("appointForm.onsubmit");
   const seg=app.slice(i,i+600);
   assert.ok(seg.indexOf('目前沒有可任命的家臣') < seg.indexOf("/api/retainers/appoint"), 'dialog before post');
 });

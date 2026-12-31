@@ -170,6 +170,7 @@ function tree(gameData) {
 }
 
 // 配屬家臣（F001）：把直臣/浪人配屬至家臣團，或把已配屬且無下屬者調配至另一團。
+// 家臣團不能任命階級：配屬職位只可屬臣/組頭，團長階級只有任免（F002 appoint/foundGroup）可任命。
 // 團長限宿老/家老/部將/侍大將（大名為本家、非家臣團）；職位與名額依 APPOINT_RULES。
 const GROUP_LEADER_RANKS = ['宿老', '家老', '部將', '侍大將'];
 function assignToGroup(gameData, { retainerId, leaderId, newRank } = {}) {
@@ -190,6 +191,8 @@ function assignToGroup(gameData, { retainerId, leaderId, newRank } = {}) {
   if (isAssigned && subordinates(gameData, target.id).length) {
     return fail(`${target.name}尚有下屬，須先解除其下屬或解除其家臣團後再調配`);
   }
+  if (GROUP_LEADER_RANKS.includes(newRank))
+    return fail(`家臣團不能任命階級「${newRank}」，階級（宿老／家老／部將／侍大將）只有任免才可以任命；家臣團配屬只可配屬為屬臣／組頭`);
   if (target.superiorId === leader.id && target.rank === newRank) {
     return fail(`${target.name}已配屬至${leader.name}家臣團（${newRank}），不可重複配屬`);
   }
