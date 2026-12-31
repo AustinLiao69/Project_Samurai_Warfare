@@ -98,6 +98,8 @@ function appoint(gameData, { actorId, retainerId, newRank, superiorId }) {
   if (target.rank === '大名') return fail('大名不可被任命');
   if (target.factionId !== sup.factionId) return fail('不可任命他勢力家臣');
   if (actor !== supId) return fail('層級封閉：僅能由直屬上司任命，不得越階指揮（FR-RET-003）');
+  if (sup.rank === '大名' && !['宿老','家老','直臣'].includes(newRank))
+    return fail('只有家老以上（宿老／家老）才可成立家臣團，部將／侍大將為二級團長須由家老以上任命');
   const check = canAppoint(gameData, supId, newRank);
   if (!check.ok) return fail(check.message);
   const isDirect = target.superiorId === (daimyo && daimyo.id) && target.rank === '直臣';
@@ -203,10 +205,22 @@ function assignToGroup(gameData, { retainerId, leaderId, newRank } = {}) {
     { retainer: publicRetainer(gameData, target) });
 }
 
+// 成立家臣團（F001）：只有家老以上（宿老/家老）可成立一級家臣團。
+const FOUND_GROUP_RANKS = ['宿老', '家老'];
+function foundGroup(gameData, { retainerId, newRank } = {}) {
+  if (!FOUND_GROUP_RANKS.includes(newRank))
+    return fail('只有家老以上（宿老／家老）才可成立家臣團，請選家老或宿老');
+  const daimyo = daimyoOf(gameData);
+  if (!daimyo) return fail('找不到大名');
+  const r = appoint(gameData, { actorId: daimyo.id, superiorId: daimyo.id, retainerId, newRank });
+  if (!r.success) return r;
+  const t = getRetainer(gameData, retainerId);
+  return ok(`已成立${t.name}家臣團（${newRank}，兵力 ${FORCE_CAP[newRank]}）`, { retainer: publicRetainer(gameData, t) });
+}
 function merits(r){return r.merits||[]}
 module.exports = {
   label: LABEL, implemented: true, RANK, FORCE_CAP, APPOINT_RULES, LINEAGES,
-  getRetainer, getAll, tree, appoint, dismiss, setForces, assignToGroup, GROUP_LEADER_RANKS,
+  getRetainer, getAll, tree, appoint, dismiss, setForces, assignToGroup, GROUP_LEADER_RANKS, foundGroup, FOUND_GROUP_RANKS,
   canAppoint: (g, s, r) => canAppoint(g, s, r).ok,
   groupTotalForces, calculateAllForces, maxGroupForces, isInSameChain,
   assignRole(gameData, retainerId, role, opts) { if(role==='解除奉行'){const r=getRetainer(gameData,retainerId); if(!r||!r.role) return fail(opts&&opts.sub==='官職'?'該家臣無官職':'該家臣無奉行職位'); const old=r.role; r.role=null; if(r.title===old) r.title=null; return ok(`解除${r.name}的${old}`);}

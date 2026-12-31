@@ -480,7 +480,7 @@ function renderRetainerPanel(message) {
       `<div class="ret-node"><span class="ret-rank">${x.rank}</span><button class="person-name" data-person="${x.id}">${x.name}</button>` +
       `<span class="ret-meta">${x.lineage}</span></div>`).join('') : '') +
     '</div>' +
-    '<form id="foundForm" class="ret-form"><h3>成立家臣團（限家老級以上）</h3>' +
+    '<form id="foundForm" class="ret-form"><h3>成立家臣團（只有家老以上：宿老／家老）</h3>' +
     '<label>家臣（直臣）<select id="fdCandidate">' +
       direct.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('') +
     '</select></label>' +
@@ -516,8 +516,7 @@ function renderRetainerPanel(message) {
   $('#foundForm').onsubmit = async (e) => {
     e.preventDefault();
     const daimyo = flat.find(x => x.rank === '大名');
-    const r = await post('/api/retainers/appoint', {
-      actorId: daimyo.id, superiorId: daimyo.id,
+    const r = await post('/api/retainers/found-group', {
       retainerId: $('#fdCandidate').value, newRank: $('#fdRank').value });
     if (r.tree) retainerTree = r.tree;
     renderRetainerPanel(r.message);
