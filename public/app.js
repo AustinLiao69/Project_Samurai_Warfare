@@ -482,7 +482,8 @@ function renderRetainerPanel(message) {
     '</div>' +
     '<form id="foundForm" class="ret-form"><h3>成立家臣團（只有家老以上：宿老／家老）</h3>' +
     '<label>家臣（直臣）<select id="fdCandidate">' +
-      direct.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('') +
+      (direct.length ? direct.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('')
+        : '<option value="">（無可成立的直臣）</option>') +
     '</select></label>' +
     '<label>職位<select id="fdRank"><option value="家老">家老</option><option value="宿老">宿老</option></select></label>' +
     '<button type="submit">成立家臣團</button></form>' +
@@ -515,6 +516,8 @@ function renderRetainerPanel(message) {
   supSel.onchange = fillRanks; fillRanks();
   $('#foundForm').onsubmit = async (e) => {
     e.preventDefault();
+    if (direct.length === 0 || !$('#fdCandidate').value)
+      return showDialog('成立家臣團', '<p>目前沒有可成立家臣團的家臣（無直臣），請先解除現職回收為直臣，或任命浪人為直臣後再成立家臣團。</p>');
     const daimyo = flat.find(x => x.rank === '大名');
     const r = await post('/api/retainers/found-group', {
       retainerId: $('#fdCandidate').value, newRank: $('#fdRank').value });
@@ -523,6 +526,7 @@ function renderRetainerPanel(message) {
   };
   $('#appointForm').onsubmit = async (e) => {
     e.preventDefault();
+    if (!candidates.length) return showDialog('任命', '<p>目前沒有可任命的家臣（直臣／浪人皆無），無法任命。</p>');
     const r = await post('/api/retainers/appoint', {
       actorId: supSel.value, superiorId: supSel.value,
       retainerId: $('#apCandidate').value, newRank: rankSel.value });
@@ -575,6 +579,8 @@ function renderRetainerPanel(message) {
     });
   });
   if (message) showDialog('家臣團', `<p>${message}</p>`);
+  else if (direct.length === 0)
+    showDialog('成立家臣團', '<p>目前沒有可成立家臣團的家臣（無直臣），請先解除現職回收為直臣，或任命浪人為直臣後再成立家臣團。</p>');
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
