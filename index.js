@@ -161,6 +161,11 @@ app.post('/api/retainers/appoint', (req, res) => {
   const result = retainer.appoint(game.data, req.body || {});
   res.status(result.success ? 200 : 400).json({ ...result, tree: retainer.tree(game.data) });
 });
+app.post('/api/retainers/found-group', (req, res) => {
+  if (!requireGame(res)) return;
+  const result = retainer.foundGroup(game.data, req.body || {});
+  res.status(result.success ? 200 : 400).json({ ...result, tree: retainer.tree(game.data) });
+});
 app.post('/api/retainers/assign-group', (req, res) => {
   if (!requireGame(res)) return;
   const result = retainer.assignToGroup(game.data, req.body || {});
