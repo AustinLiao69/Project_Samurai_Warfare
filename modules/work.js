@@ -8,8 +8,11 @@ const DEPARTMENTS = [
   ['取次', ['勢力情報']],
   ['兵糧奉行', ['領國軍糧']],
 ];
+function isDaimyo(data,id){ const r=data.retainers.find(x=>x.id===id); return !!(r&&r.rank==='大名'); }
 function ensureWork(data) {
-  if (data.work) return data.work;
+  if (data.work) { // 舊存檔防呆：大名不可為工作負責人，遷移大眾臉文官（0013 F005）
+    for (const a of data.work.assignments||[]) if (isDaimyo(data,a.personId)) a.personId='common_official';
+    return data.work; }
   const officials = data.retainers.filter(r => r.factionId === data.playerFactionId && r.rank !== '大名');
   const work = { assignments: [], custom: [] };
   let i = 0;
@@ -38,7 +41,7 @@ function panel(data) {
   const work = ensureWork(data);
   const lines = work.assignments.map(a =>
     `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質 ${quality(data, a.personId)}${loadOf(work,a.personId)>4?'，過勞警告':''}）`);
-  const people = data.retainers.filter(r => r.factionId === data.playerFactionId)
+  const people = data.retainers.filter(r => r.factionId === data.playerFactionId && r.rank !== '大名')
     .map(r => ({ id: r.id, name: r.name }));
   people.push({ id: 'common_official', name: '大眾臉文官' });
   return { title: '工作分配', lines, note: '工作掛在人身上，可挪給別人或新增；負荷越重品質越差，能力決定執行結果。',
@@ -56,11 +59,13 @@ function act(data, action, params) {
   if (action === 'move_work') {
     const a = work.assignments.find(x => x.task === params.task);
     if (!a) return { success: false, message: '找不到該工作' };
+    if (isDaimyo(data, params.personId)) return { success: false, message: '大名不可擔任工作負責人，請選家臣或大眾臉文官' };
     a.personId = params.personId;
     return { success: true, message: `「${a.task}」已挪給 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work,a.personId))}、品質 ${quality(data,a.personId)}）` };
   }
   if (action === 'add_work') {
     if (!params.task) return { success: false, message: '請輸入工作名稱' };
+    if (isDaimyo(data, params.personId)) return { success: false, message: '大名不可擔任工作負責人，請選家臣或大眾臉文官' };
     work.assignments.push({ task: params.task, dept: '自訂', personId: params.personId || 'common_official' });
     return { success: true, message: `新增工作「${params.task}」，負責人 ${personName(data, params.personId)}` };
   }
