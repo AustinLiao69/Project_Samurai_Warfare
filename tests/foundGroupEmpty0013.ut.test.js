@@ -19,7 +19,7 @@ test('沒人可成立：無直臣時 foundGroup 拒絕並說明且不變更', ()
     .forEach(r => { r.rank = '屬臣'; });
   assert.equal(retainer.foundGroupCandidates(g).length, 0);
   const before = JSON.stringify(g.retainers.map(r => [r.id, r.rank, r.superiorId]));
-  const r = retainer.foundGroup(g, { retainerId: '', newRank: '家老' });
+  const r = retainer.foundGroup(g, { retainerId: '' });
   assert.equal(r.success, false);
   assert.ok(r.message.includes('目前沒有可成立家臣團的家臣'), r.message);
   assert.equal(JSON.stringify(g.retainers.map(x => [x.id, x.rank, x.superiorId])), before);
@@ -27,7 +27,7 @@ test('沒人可成立：無直臣時 foundGroup 拒絕並說明且不變更', ()
 
 test('沒選家臣：foundGroup 拒絕並說明', () => {
   const g = buildScenario();
-  const r = retainer.foundGroup(g, { newRank: '家老' });
+  const r = retainer.foundGroup(g, {});
   assert.equal(r.success, false);
   assert.ok(r.message.includes('目前沒有可成立家臣團的家臣'), r.message);
 });

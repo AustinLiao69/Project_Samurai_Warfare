@@ -490,12 +490,11 @@ function renderRetainerPanel(message) {
       `<span class="ret-meta">${x.lineage}</span></div>`).join('') : '') +
     '</div>' +
     (mode === 'manage' ?
-    '<form id="foundForm" class="ret-form"><h3>成立家臣團（只有家老以上：宿老／家老）</h3>' +
-    '<label>家臣（直臣）<select id="fdCandidate">' +
+    '<form id="foundForm" class="ret-form"><h3>成立家臣團</h3>' +
+    '<label>家臣<select id="fdCandidate">' +
       (direct.length ? direct.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('')
-        : '<option value="">（無可成立的直臣）</option>') +
+        : '<option value="">（無可成立家臣團的家臣）</option>') +
     '</select></label>' +
-    '<label>職位<select id="fdRank"><option value="家老">家老</option><option value="宿老">宿老</option></select></label>' +
     '<button type="submit">成立家臣團</button></form>' : '') +
     (mode === 'group' ?
     '<form id="assignForm" class="ret-form"><h3>配屬家臣</h3>' +
@@ -510,8 +509,8 @@ function renderRetainerPanel(message) {
     '<p class="ret-meta">直臣／浪人配屬入團；已配屬且無下屬者可調配至另一團。名額與職位依團長階級。家臣團不能任命階級，配屬只可屬臣／組頭；宿老／家老／部將／侍大將請至任免任命。</p></form>' : '') +
     (mode === 'manage' ?
     '<form id="appointForm" class="ret-form"><h3>任命</h3>' +
-    '<label>家臣（直臣/浪人）<select id="apCandidate">' +
-      candidates.map(x => `<option value="${x.id}">${x.name}（${x.rank}・${x.lineage}）</option>`).join('') +
+    '<label>家臣<select id="apCandidate">' +
+      candidates.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('') +
     '</select></label>' +
     '<label>直屬上司<select id="apSuperior">' +
       superiors.map(x => `<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('') +
@@ -533,13 +532,13 @@ function renderRetainerPanel(message) {
       return showDialog('成立家臣團', '<p>目前沒有可成立家臣團的家臣（無直臣），請先解除現職回收為直臣，或任命浪人為直臣後再成立家臣團。</p>');
     const daimyo = flat.find(x => x.rank === '大名');
     const r = await post('/api/retainers/found-group', {
-      retainerId: $('#fdCandidate').value, newRank: $('#fdRank').value });
+      retainerId: $('#fdCandidate').value });
     if (r.tree) retainerTree = r.tree;
     renderRetainerPanel(r.message);
   };
   const appointForm = $('#appointForm'); if (appointForm) appointForm.onsubmit = async (e) => {
     e.preventDefault();
-    if (!candidates.length) return showDialog('任命', '<p>目前沒有可任命的家臣（直臣／浪人皆無），無法任命。</p>');
+    if (!candidates.length) return showDialog('任命', '<p>目前沒有可任命的家臣，無法任命。</p>');
     const r = await post('/api/retainers/appoint', {
       actorId: supSel.value, superiorId: supSel.value,
       retainerId: $('#apCandidate').value, newRank: rankSel.value });

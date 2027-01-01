@@ -208,16 +208,15 @@ function assignToGroup(gameData, { retainerId, leaderId, newRank } = {}) {
     { retainer: publicRetainer(gameData, target) });
 }
 
-// 成立家臣團（F001）：只有家老以上（宿老/家老）可成立一級家臣團。
-const FOUND_GROUP_RANKS = ['宿老', '家老'];
+// 成立家臣團（F002）：不選武將階級，只選家臣成立；團長階級由系統內定（家老），畫面與 API 不帶階級。
+const FOUND_GROUP_RANK = '家老';
 const NO_FOUND_CANDIDATE = '目前沒有可成立家臣團的家臣（無直臣），請先解除現職回收為直臣，或任命浪人為直臣後再成立家臣團';
 function foundGroupCandidates(gameData) {
   const daimyo = daimyoOf(gameData);
   return factionRetainers(gameData).filter(r => r.rank === '直臣' && (!daimyo || r.superiorId === daimyo.id));
 }
-function foundGroup(gameData, { retainerId, newRank } = {}) {
-  if (!FOUND_GROUP_RANKS.includes(newRank))
-    return fail('只有家老以上（宿老／家老）才可成立家臣團，請選家老或宿老');
+function foundGroup(gameData, { retainerId } = {}) {
+  const newRank = FOUND_GROUP_RANK;
   const daimyo = daimyoOf(gameData);
   if (!daimyo) return fail('找不到大名');
   if (!retainerId || foundGroupCandidates(gameData).length === 0)
@@ -225,12 +224,12 @@ function foundGroup(gameData, { retainerId, newRank } = {}) {
   const r = appoint(gameData, { actorId: daimyo.id, superiorId: daimyo.id, retainerId, newRank });
   if (!r.success) return r;
   const t = getRetainer(gameData, retainerId);
-  return ok(`已成立${t.name}家臣團（${newRank}，兵力 ${FORCE_CAP[newRank]}）`, { retainer: publicRetainer(gameData, t) });
+  return ok(`已成立${t.name}家臣團（兵力 ${FORCE_CAP[newRank]}）`, { retainer: publicRetainer(gameData, t) });
 }
 function merits(r){return r.merits||[]}
 module.exports = {
   label: LABEL, implemented: true, RANK, FORCE_CAP, APPOINT_RULES, LINEAGES,
-  getRetainer, getAll, tree, appoint, dismiss, setForces, assignToGroup, GROUP_LEADER_RANKS, foundGroup, FOUND_GROUP_RANKS, foundGroupCandidates, NO_FOUND_CANDIDATE,
+  getRetainer, getAll, tree, appoint, dismiss, setForces, assignToGroup, GROUP_LEADER_RANKS, foundGroup, FOUND_GROUP_RANK, foundGroupCandidates, NO_FOUND_CANDIDATE,
   canAppoint: (g, s, r) => canAppoint(g, s, r).ok,
   groupTotalForces, calculateAllForces, maxGroupForces, isInSameChain,
   assignRole(gameData, retainerId, role, opts) { if(role==='解除奉行'){const r=getRetainer(gameData,retainerId); if(!r||!r.role) return fail(opts&&opts.sub==='官職'?'該家臣無官職':'該家臣無奉行職位'); const old=r.role; r.role=null; if(r.title===old) r.title=null; return ok(`解除${r.name}的${old}`);}
