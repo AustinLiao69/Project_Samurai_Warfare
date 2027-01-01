@@ -46,6 +46,29 @@ const fs = require('fs');
     await page.waitForTimeout(600);
     const cur = await page.evaluate(() => currentPageId);
     if (cur === 'page-intrigue') return fail('上一步未離開謀略頁');
+
+    // F030-F035 評議頁流程：呈報→裁決結果框（氣氛）
+    await page.evaluate(() => { goToPage('page-council'); return openModulePanel('council'); });
+    await page.waitForTimeout(800);
+    let councilText = await page.evaluate(() => document.getElementById('page-council').textContent);
+    for (const k of ['家臣提案','大名議程','家臣呈報','裁決議案'])
+      if (!councilText.includes(k)) return fail('評議頁缺：' + k + ' / ' + councilText.slice(0,300));
+    if (/proposal_\d|agenda_\d|NaN|undefined/.test(councilText)) return fail('評議頁露英文 id');
+    await page.evaluate(() => { document.querySelector('#page-council form[data-action="report"] .form-body').hidden = false; });
+    await page.evaluate(() => document.querySelector('#page-council form[data-action="report"] button[type="submit"]').click());
+    await page.waitForTimeout(500);
+    await page.click('#wizYes'); await page.waitForTimeout(800);
+    dialog = await page.evaluate(() => document.getElementById('dialogBody').textContent);
+    if (!dialog.includes('呈報')) return fail('呈報結果框缺呈報：' + dialog);
+    await page.evaluate(() => { document.getElementById('overlay').hidden = true; });
+    await page.evaluate(() => { const f=document.querySelector('#page-council form[data-action="decide_item"]'); if(f) f.querySelector('.form-body').hidden=false; });
+    await page.evaluate(() => document.querySelector('#page-council form[data-action="decide_item"] button[type="submit"]').click());
+    await page.waitForTimeout(500);
+    await page.click('#wizYes'); await page.waitForTimeout(800);
+    dialog = await page.evaluate(() => document.getElementById('dialogBody').textContent);
+    if (!dialog.includes('裁決') || !dialog.includes('氣氛')) return fail('裁決結果框缺氣氛：' + dialog);
+    await page.evaluate(() => { document.getElementById('overlay').hidden = true; });
+    console.log('council F030-F035 verified');
     const clicked = [];
     for (let round = 0; round < 2; round++) {
       const btns = await page.$$('button:visible');

@@ -68,7 +68,7 @@ app.post('/api/game/end-turn', async (req, res) => {
       events: () => { const a = intrigue.checkRebellion(game.data); const b = postwar.recovery(game.data);
         return { implemented: true, message: [a.message, b.message].join('；') }; },
       collectAll: () => territory.collectAll(game.data),
-      councilCheck: () => council.checkAutoTrigger(game.data),
+      councilCheck: () => council.monthlyCycle(game.data),
       intelligence: () => intelligence.processMissions(game.data),
       military: () => military.upkeep(game.data),
     });
@@ -199,6 +199,19 @@ const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax',
   military, battle_report: { panel: g => military.battleReportPanel(g),
     action: () => ({ success: false, implemented: true, message: '戰報為彙整頁，無可執行操作' }) },
   council, intelligence, postwar, faction, evaluation, work, diplomacy };
+
+// F030-F035 封建權謀主循環 API（0013）
+app.get('/api/council/report', (req, res) => { if (!requireGame(res)) return;
+  const r = council.report(game.data, req.query); res.status(r.success?200:400).json(r); });
+app.get('/api/council/proposals', (req, res) => { if (!requireGame(res)) return;
+  res.json(council.generateProposals(game.data)); });
+app.post('/api/council/daimyo-agenda', (req, res) => { if (!requireGame(res)) return;
+  const r = council.addDaimyoAgenda(game.data, req.body||{}); res.status(r.success?200:400).json({...r, panel:council.panel(game.data)}); });
+app.post('/api/council/agenda', (req, res) => { if (!requireGame(res)) return;
+  const r = council.setAgenda(game.data, req.body||{}); res.status(r.success?200:400).json({...r, panel:council.panel(game.data)}); });
+app.post('/api/council/decide', (req, res) => { if (!requireGame(res)) return;
+  const r = council.decideItem(game.data, req.body||{}); res.status(r.success?200:400).json({...r, panel:council.panel(game.data)}); });
+
 app.get('/api/modules/:name', (req, res) => {
   if (!requireGame(res)) return;
   const m = MODULES[req.params.name];
