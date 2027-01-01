@@ -125,7 +125,7 @@ class GameState {
   faction(id) { return this.data.factions.find(f => f.id === id) || null; }
   retainerName(id) {
     const r = this.data.retainers.find(r => r.id === id);
-    return r ? r.name : (id || '—');
+    return r ? r.name : '—';
   }
 
   // 全國地圖：依目前模式回傳每令制國的顯示色與標示（FR-CORE-007/009）
@@ -146,7 +146,7 @@ class GameState {
         badge = `⚑ ${owner.crest}`;
       }
       return { id: p.id, name: p.name, factionId: p.factionId, factionName: owner.name,
-        color, badge, castleCount: p.castles.length };
+        color, badge };
     });
     const armies = require('../modules/military').ensure(this.data).units
       .filter(a => (a.troops || 0) > 0 && a.status !== '撤退' && a.provinceId)
@@ -166,10 +166,22 @@ class GameState {
     const p = this.data.provinces.find(p => p.id === provinceId);
     if (!p) return null;
     const owner = this.faction(p.factionId);
+    const own = p.factionId === this.data.playerFactionId;
+    const grade = v => v >= 80 ? '豐饒' : v >= 50 ? '普通' : v >= 20 ? '貧瘠' : '荒蕪';
+    const levelLabel = l => l >= 3 ? '堅城' : l === 2 ? '中城' : '小城';
     return { id: p.id, name: p.name, factionName: owner.name, holderName: this.retainerName(p.holderId),
-      castles: p.castles.map(c => ({ id: c.id, name: c.name, level: c.level,
+      castles: p.castles.map(c => ({ id: c.id, name: c.name, levelLabel: own ? levelLabel(c.level || 1) : '不明',
         lordName: this.retainerName(c.assignedRetainerId),
-        districts: c.districts.map(d => ({ ...d })) })) };
+        districts: c.districts.map(d => own ? {
+          name: d.name, type: d.type, outputLabel: grade(d.output || 0),
+          garrisonLabel: `${d.garrison || 0} 人`, daikanName: d.daikanId ? this.retainerName(d.daikanId) : '（無代官）',
+          holderName: d.holderId ? this.retainerName(d.holderId) : '—',
+          facilitiesLabel: (d.facilities || []).join('、') || '—',
+        } : {
+          name: d.name, type: d.type, outputLabel: '不明', garrisonLabel: '不明',
+          daikanName: d.daikanId ? this.retainerName(d.daikanId) : '（無代官）',
+          holderName: '不明', facilitiesLabel: '不明',
+        }) })) };
   }
 
   // 回合結束（SRS §2.3 流程）：各結算步驟委派子系統，未實作步驟明記於 log，不假裝結算

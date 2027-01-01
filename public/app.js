@@ -108,12 +108,13 @@ function renderHud(s) {
 function renderMap(map) {
   if (!map) return;
   $('#localMap').hidden = true; $('#map').hidden = false;
-  $('#mapTitle').textContent = `全國地圖 — ${map.modeLabel}（點令制國進入地方地圖）`;
+  $('#mapTitle').innerHTML = `全國地圖 — ${map.modeLabel}（點令制國進入地方地圖） <button id="mapModeSwitch">切換地圖模式</button>`;
+  $('#mapModeSwitch').onclick = async () => { const r = await post('/api/map/switch-mode'); if (r.success) { renderHud(r.snapshot); renderMap(r.map); } };
   $('#map').innerHTML = map.provinces.map(p => {
     const armies = map.armies.filter(a => a.provinceId === p.id)
       .map(a => `<div class="army${a.rumor ? ' rumor' : ''}">${a.label}</div>`).join('');
     return `<div class="province" data-province="${p.id}" style="background:${p.color}">
-      <h3>${p.name}</h3><div>${p.factionName}・城 ${p.castleCount} 座</div>
+      <h3>${p.name}</h3><div>${p.factionName}</div>
       <div class="badge">${p.badge}</div>${armies}</div>`;
   }).join('');
   document.querySelectorAll('.province').forEach(el => {
@@ -128,10 +129,10 @@ function renderLocal(local) {
   const el = $('#localMap'); el.hidden = false;
   $('#mapTitle').innerHTML = `地方地圖 — ${local.name}（${local.factionName}，知行：${local.holderName}） ` +
     '<button id="backMap">回全國地圖</button>';
-  el.innerHTML = local.castles.map(c => `<h3>${c.name}（Lv${c.level}，城主：${c.lordName}）</h3>
-    <table><tr><th>郡</th><th>類型</th><th>產能</th><th>駐兵</th><th>忠誠度</th><th>設施</th></tr>
-    ${c.districts.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${d.output}</td>` +
-      `<td>${d.garrison}</td><td>${d.loyalty}</td><td>${d.facilities.join('、') || '—'}</td></tr>`).join('')}
+  el.innerHTML = local.castles.map(c => `<h3>${c.name}（${c.levelLabel}，城主：${c.lordName}）</h3>
+    <table><tr><th>郡</th><th>類型</th><th>產能</th><th>駐兵</th><th>代官</th><th>知行</th><th>設施</th></tr>
+    ${c.districts.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${d.outputLabel}</td>` +
+      `<td>${d.garrisonLabel}</td><td>${d.daikanName}</td><td>${d.holderName}</td><td>${d.facilitiesLabel}</td></tr>`).join('')}
     </table>`).join('');
   $('#backMap').onclick = async () => renderMap((await post('/api/map/exit-local')).map);
 }
