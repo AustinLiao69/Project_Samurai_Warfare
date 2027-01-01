@@ -1,5 +1,5 @@
 'use strict';
-// F001/F002 階級任命分工（0013/0014 同步）：家臣團不能任命階級，只有任免可任命階級。
+// F001/F002 分工（0013/0014 同步）：成立家臣團在家臣團頁；家臣團不能任命階級，只有任免可任命階級。
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'); const path = require('path');
@@ -34,12 +34,14 @@ test('任免：appoint 仍可任命家老，家老可任命部將', () => {
   assert.equal(r2.success, true, r2.message);
   assert.equal(t2.rank, '部將');
 });
-test('接線：家臣團頁無成立/任命階級表單，任免模式才有', () => {
+test('接線：成立表單在家臣團頁，任命階級表單只在任免模式', () => {
   assert.ok(app.includes("retainerMode"), 'mode state');
   assert.ok(app.includes("openRetainerPanel('manage')"), '任免 opens manage mode');
   assert.ok(app.includes("openRetainerPanel('group')"), '家臣團 opens group mode');
-  // 成立/任命表單只在 manage 條件下渲染
-  assert.ok(/mode === 'manage' \?[^]*foundForm/.test(app) || /manageForms/.test(app), 'found form gated to manage');
+  // 成立表單只在 group（家臣團）條件下渲染，任免不放成立表單
+  assert.ok(/mode === 'group' \?\s*'[^']*foundForm/.test(app), 'found form gated to group');
+  assert.ok(!/mode === 'manage' \?\s*'[^']*foundForm/.test(app), 'found form not in manage');
+  assert.ok(/mode === 'manage' \?\s*'[^']*appointForm/.test(app), 'appoint form gated to manage');
   assert.ok(app.includes('家臣團不能任命階級'), 'group page note');
   // 配屬職位只列屬臣/組頭
   assert.ok(app.includes("['屬臣', '組頭']"), 'assign ranks limited');

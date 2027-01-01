@@ -489,7 +489,7 @@ function renderRetainerPanel(message) {
       `<div class="ret-node"><span class="ret-rank">${x.rank}</span><button class="person-name" data-person="${x.id}">${x.name}</button>` +
       `<span class="ret-meta">${x.lineage}</span></div>`).join('') : '') +
     '</div>' +
-    (mode === 'manage' ?
+    (mode === 'group' ?
     '<form id="foundForm" class="ret-form"><h3>成立家臣團</h3>' +
     '<label>家臣<select id="fdCandidate">' +
       (direct.length ? direct.map(x => `<option value="${x.id}">${x.name}（${x.lineage}）</option>`).join('')
@@ -591,7 +591,7 @@ function renderRetainerPanel(message) {
     });
   });
   if (message) showDialog(mode === 'manage' ? '任免' : '家臣團', `<p>${message}</p>`);
-  else if (mode === 'manage' && direct.length === 0)
+  else if (mode === 'group' && direct.length === 0)
     showDialog('成立家臣團', '<p>目前沒有可成立家臣團的家臣（無直臣），請先解除現職回收為直臣，或任命浪人為直臣後再成立家臣團。</p>');
 }
 
