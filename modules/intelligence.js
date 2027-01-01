@@ -3,7 +3,8 @@
 // 成功率公式、情報真假、防諜、忍者里/浪人忍者（骨架）、朝廷/幕府情報。
 const intrigue = require('./intrigue');
 const military = require('./military');
-const LABEL = '情報（0008）';
+const LABEL = '情報';
+const D = require('../core/display');
 const BASE_RATE = { 1: 40, 2: 55, 3: 65, 4: 75, 5: 85 };
 const MISSIONS = {
   '刺探': { turns: 1, minLevel: 1, spec: '刺探' }, '造謠': { turns: 1, minLevel: 1, spec: '操縱' },
@@ -34,7 +35,7 @@ function dispatch(g, { ninjaId, type, targetFactionId, targetRetainerId, collabo
   if (!ninja) return fail('找不到忍者');
   if (!ninja.available) return fail(`${ninja.name}任務中，不可再派遣`);
   const spec = MISSIONS[type]; if (!spec) return fail(`任務須為 ${Object.keys(MISSIONS).join('／')}`);
-  if (ninja.level < spec.minLevel) return fail(`${type}需忍者等級 ≥ ${spec.minLevel}（${ninja.name} Lv${ninja.level}）`);
+  if (ninja.level < spec.minLevel) return fail(`${type}需更高階忍者（${ninja.name}為${D.levelGrade(ninja.level)}）`);
   const target = g.retainers.find(r => r.id === targetRetainerId);
   if (type === '暗殺' && target && target.rank === '大名' && ninja.level < 5)
     return fail('暗殺大名需 Lv5 忍者');
@@ -49,7 +50,7 @@ function dispatch(g, { ninjaId, type, targetFactionId, targetRetainerId, collabo
     rate: successRate(g, ninja, type, targetFactionId, collaborators) };
   i.missions.push(mission);
   return { success: true, implemented: true, mission,
-    message: `${ninja.name}執行「${type}」，需 ${spec.turns} 回合，成功率約 ${mission.rate}%` };
+    message: `${ninja.name}執行「${type}」，需時${spec.turns<=1?'短':spec.turns<=2?'中':'長'}，成功把握${D.grade100(mission.rate)}` };
 }
 function resolveMission(g, m) {
   const i = ensure(g); const ninja = i.ninjas.find(n => n.id === m.ninjaId);
@@ -120,26 +121,26 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
       intelLayer: (i.intel[f.id] || {}).layer || 0,
       reports: ((i.intel[f.id] || {}).reports || []).map(r => r.text) })); },
   courtInfo(g) { return { success: true, implemented: true,
-    message: '朝廷情報：朝廷權威衰微，各大名爭取官位名分；勤王派家臣重視朝廷詔命（派系細則 0010）。' }; },
+    message: '朝廷情報：朝廷權威衰微，各大名爭取官位名分；勤王派家臣重視朝廷詔命。' }; },
   shogunateInfo(g) { return { success: true, implemented: true,
-    message: '幕府情報：足利幕府名存實亡，將軍權威僅及畿內；幕府派家臣擁護將軍權威（派系細則 0010）。' }; },
+    message: '幕府情報：足利幕府名存實亡，將軍權威僅及畿內；幕府派家臣擁護將軍權威。' }; },
   panel(g) { const i = ensure(g);
     const enemies = g.factions.filter(f => f.id !== g.playerFactionId);
     return { title: '忍者', lines: [
-      ...i.ninjas.map(n => `${n.name} Lv${n.level} 專精${n.specialization} ${n.available ? '待命' : '任務中'}${n.exposed ? '（身分暴露）' : ''}`),
-      ...i.missions.map(m => `任務 ${m.type} 剩 ${m.turnsLeft} 回合（成功率 ${m.rate}%）`),
+      ...i.ninjas.map(n => `${n.name}（${D.levelGrade(n.level)}）專精${n.specialization} ${n.available ? '待命' : '任務中'}${n.exposed ? '（身分暴露）' : ''}`),
+      ...i.missions.map(m => `任務 ${m.type} ${m.turnsLeft<=1?'即將回報':'尚在進行'}（成功把握${D.grade100(m.rate)}）`),
       ...Object.entries(i.intel).flatMap(([fid, v]) => v.reports.map(r => `情報：${r.text}`)),
-      `防諜等級 ${i.counterIntelLevel}、忍者里 Lv${i.agencyLevel}`],
+      `防諜${D.levelGrade((i.counterIntelLevel||0)+1)}、忍者里${D.levelGrade(i.agencyLevel)}`],
       actions: [
         { id: 'dispatch', label: '派遣忍者', fields: [
-          { name: 'ninjaId', label: '忍者', options: i.ninjas.map(n => ({ value: n.id, label: `${n.name} Lv${n.level}` })) },
+          { name: 'ninjaId', label: '忍者', options: i.ninjas.map(n => ({ value: n.id, label: `${n.name}（${D.levelGrade(n.level)}）` })) },
           { name: 'type', label: '任務', options: Object.keys(MISSIONS).map(t => ({ value: t, label: t })) },
           { name: 'targetFactionId', label: '目標勢力', options: enemies.map(f => ({ value: f.id, label: f.name })) },
           { name: 'targetRetainerId', label: '目標家臣（刺探忠誠/離間/籠絡/暗殺）',
             options: [{ value: '', label: '（無）' }, ...g.retainers.filter(r => r.factionId !== g.playerFactionId)
               .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` }))] }] },
         { id: 'probe_impression', label: '探查家臣印象（忍者刺探自家家臣忠誠）', fields: [
-          { name: 'ninjaId', label: '忍者', options: i.ninjas.map(n => ({ value: n.id, label: `${n.name} Lv${n.level}` })) },
+          { name: 'ninjaId', label: '忍者', options: i.ninjas.map(n => ({ value: n.id, label: `${n.name}（${D.levelGrade(n.level)}）` })) },
           { name: 'targetRetainerId', label: '自家家臣',
             options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
               .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
@@ -149,7 +150,7 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
         { id: 'hire', label: '雇用浪人忍者（耗金300，一次性）', fields: [] }],
       note: '刺探情報有假情報機率；任務需回合數，期間忍者不可再派遣。' }; },
   action(g, id, body) { const i = ensure(g); const f = g.factions.find(x => x.id === g.playerFactionId);
-    if (id === 'report') return { success:true, implemented:true, message:`忍者 ${i.ninjas.length} 名、任務 ${i.missions?i.missions.length:0} 件、防諜 ${i.counterLevel||0}、忍者里 Lv${i.agencyLevel||1}` };
+    if (id === 'report') return { success:true, implemented:true, message:`忍者里${D.levelGrade(i.agencyLevel||1)}，防諜${D.levelGrade((i.counterLevel||0)+1)}` };
     if (id === 'dispatch') return dispatch(g, { ...body, targetRetainerId: body.targetRetainerId || null });
     if (id === 'probe_impression') {
       const ninja = i.ninjas.find(n => n.id === body.ninjaId);
@@ -160,13 +161,13 @@ module.exports = { label: LABEL, implemented: true, MISSIONS, INTEL_LAYERS, ensu
         message: r.success ? `探查家臣印象：${r.message}` : r.message }; }
     if (id === 'counter') { if (f.gold < 200) return fail('金錢不足');
       f.gold -= 200; i.counterIntelLevel++; return { success: true, implemented: true,
-        message: `防諜網強化，警戒等級 ${i.counterIntelLevel}` }; }
+        message: `防諜網強化，警戒${D.levelGrade(i.counterIntelLevel+1)}` }; }
     if (id === 'agency') { if (f.gold < 500) return fail('金錢不足');
       f.gold -= 500; i.agencyLevel++;
       i.ninjas.forEach(n => { if (n.level < Math.min(5, 2 + i.agencyLevel)) n.level++; });
-      return { success: true, implemented: true, message: `忍者里升至 Lv${i.agencyLevel}，忍者等級提升` }; }
+      return { success: true, implemented: true, message: `忍者里升為${D.levelGrade(i.agencyLevel)}，忍者本領提升` }; }
     if (id === 'hire') { if (f.gold < 300) return fail('金錢不足');
       f.gold -= 300; const n = { id: `ronin_ninja_${++i.seq}`, name: '浪人忍者', level: 4,
         specialization: '暗殺', available: true, exposed: false, oneTime: true };
-      i.ninjas.push(n); return { success: true, implemented: true, message: '雇用浪人忍者（Lv4，一次性）' }; }
+      i.ninjas.push(n); return { success: true, implemented: true, message: '雇用高超浪人忍者（一次性）' }; }
     return fail('未知操作'); } };

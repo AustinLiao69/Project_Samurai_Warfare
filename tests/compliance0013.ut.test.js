@@ -35,9 +35,9 @@ test('0013 F009 視察裁決後結算，結果含民心/忠誠/情報三欄', ()
   assert.equal(r.needsChoice, false);
   assert.equal(r.choice, preview.choices[0].label);
   assert.ok('morale' in r.changes && 'loyalty' in r.changes && 'intel' in r.changes);
-  assert.match(r.message, /民心變化/);
-  assert.match(r.message, /忠誠變化/);
-  assert.match(r.message, /情報變化/);
+  assert.match(r.message, /民心(上升|下降|不變)/);
+  assert.match(r.message, /忠誠(上升|下降|不變)/);
+  assert.match(r.message, /情報(上升|下降|不變)/);
   assert.equal(g.politics.pendingInspection, null);
   assert.equal(g.politics.inspections, 1);
 });
@@ -161,13 +161,13 @@ test('0013 F019 運輸路線損耗與同郡拒絕', () => {
   assert.equal(territory.action(fixture(), 'transport', { amount: 100, fromDistrictId: 'd1', toDistrictId: 'd1' }).success, false);
 });
 
-test('0013 F021 派系會談結果：本派升他派降寫明人數', () => {
+test('0013 F021 派系會談結果：本派升他派降文字分級', () => {
   const x = fixture(); faction.ensureAll(x);
   const leader = x.retainers[1].faction.leader;
   const before = x.retainers[1].loyaltyValue;
   const r = faction.action(x, 'meeting', { leaderFaction: leader });
   assert.equal(r.success, true);
-  assert.ok(r.members >= 1 && r.message.includes('忠誠+3') && r.message.includes('忠誠-1'));
+  assert.ok(r.members >= 1 && r.message.includes('忠誠上升') && !/\d/.test(r.message));
   assert.ok(x.retainers[1].loyaltyValue > before);
   assert.equal(faction.action(fixture(), 'meeting', { leaderFaction: '不存在派' }).success, false);
 });
@@ -176,7 +176,7 @@ test('0013 F018 使者魅力加成與拒絕大名/無使者', () => {
   const rh = diplomacy.act(fixture(), 'envoy', { factionId: 'ima', envoyId: 'a' });
   const rl = diplomacy.act(fixture(), 'envoy', { factionId: 'ima', envoyId: 'b' });
   assert.ok(rh.bonus > rl.bonus);
-  assert.ok(rh.message.includes('使者甲') && rh.message.includes('關係50→'));
+  assert.ok(rh.message.includes('使者甲') && /關係.+轉為/.test(rh.message) && !/\d/.test(rh.message));
   assert.equal(diplomacy.act(fixture(), 'envoy', { factionId: 'ima', envoyId: 'nobu' }).success, false);
   assert.equal(diplomacy.act(fixture(), 'envoy', { factionId: 'ima' }).success, false);
 });

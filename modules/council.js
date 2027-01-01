@@ -3,7 +3,8 @@
 // 表態生成、裁決忠誠影響、偏袒派系懲罰、情報行動密談室。
 const intrigue = require('./intrigue');
 const factionMod = require('./faction');
-const LABEL = '評議（0007）';
+const LABEL = '評議';
+const D = require('../core/display');
 const TOPICS = { '政務提案': '行政評議', '軍事計畫': '軍事評議', '人事任免': '特別評議', '情報行動': '情報行動' };
 const OPINIONS = {
   '行政評議': { support: '內政乃立國之本，臣贊成推行。', oppose: '當前民力未復，恐難負擔，望殿下三思。' },
@@ -58,8 +59,8 @@ function openCouncil(g, topic) {
   return { success: true, implemented: true, category, members, counts,
     secretRoom: category === '情報行動',
     message: category === '情報行動'
-      ? '密談室：忍者首領入席，請至情報面板指派任務（0008）'
-      : `${category}召開：贊成 ${counts.贊成}、反對 ${counts.反對}、中立 ${counts.中立}，請大名裁決` };
+      ? '密談室：忍者首領入席，請至情報面板指派任務'
+      : `${category}召開：${D.supportGrade(counts.贊成, counts.反對)}，請大名裁決` };
 }
 function decide(g, decision) { // FR-COU-008/009/010/011
   const c = ensure(g); if (!c.pending) return fail('目前沒有待裁決的評議');
@@ -101,7 +102,7 @@ function decide(g, decision) { // FR-COU-008/009/010/011
   c.history.push({ turn: g.currentTurn, topic, category, decision, counts });
   c.pending = null;
   return { success: true, implemented: true,
-    message: `${category}裁決：${decision === 'execute' ? '執行' : '否決'}（贊成${counts.贊成}/反對${counts.反對}）${favorNote}` };
+    message: `${category}裁決：${decision === 'execute' ? '執行' : '否決'}（${D.supportGrade(counts.贊成, counts.反對)}）${favorNote}` };
 }
 function autoTrigger(g, action) { // FR-COU-002
   const map = { tax_change_large: '行政評議', new_castle: '行政評議', declare_war: '外交評議',
@@ -163,7 +164,7 @@ function report(g, body) {
   const f = playerFaction(g);
   const stance = isOfficial ? '無立場' : (r.role === '目付' ? '偏懷疑' : r.role === '政務奉行' ? '偏家中安定'
     : ['宿老','家老'].includes(r.rank) ? '偏本派利益' : '就事論事');
-  const current = `${topic}現況：金${f.gold||0}、軍糧${f.militarySupply||0}，家中家臣${ownRetainers(g).length}人`;
+  const current = `${topic}現況：金${f.gold||0}、軍糧${f.militarySupply||0}`;
   const suggestion = ability >= 70 ? `建議先小步試行${topic}，並安撫反對者（${stance}）`
     : ability >= 55 ? `建議照舊推進${topic}，留意成本（${stance}）`
     : `只報喜：${topic}應無大礙，可直接推行（${stance}）`;
@@ -172,7 +173,7 @@ function report(g, body) {
   const reporterName = isOfficial ? '大眾臉文官' : r.name;
   return { success: true, implemented: true,
     report: { reporterId: isOfficial ? 'common_official' : r.id, reporterName, topic, current, suggestion, hiddenRisk, accuracy, stance },
-    message: `${reporterName}呈報「${topic}」：${current}。${suggestion}。${hiddenRisk ? hiddenRisk + '。' : ''}（準確度${accuracy}）` };
+    message: `${reporterName}呈報「${topic}」：${current}。${suggestion}。${hiddenRisk ? hiddenRisk + '。' : ''}（呈報${accuracy}）` };
 }
 
 // F031 每月家臣提案
@@ -188,7 +189,7 @@ function generateProposals(g) {
   const c = ensure(g);
   const existing = c.proposals.filter(p => p.turn === g.currentTurn);
   if (existing.length) return { success:true, implemented:true, proposals: existing,
-    message:`本月家臣提案${existing.length}案（已生成）` };
+    message:'本月家臣提案已生成（見評定間）' };
   const candidates = ownRetainers(g).filter(r => r.role || ['宿老','家老'].includes(r.rank));
   const proposers = candidates.slice(0, 6);
   if (!proposers.length) return { success:true, implemented:true, proposals: [],
@@ -204,7 +205,7 @@ function generateProposals(g) {
   });
   c.proposals = c.proposals.filter(p => p.turn >= g.currentTurn - 3);
   return { success:true, implemented:true, proposals: created,
-    message:`本月家臣提案${created.length}案：${created.map(p=>nameOf(g,p.proposerId)+'「'+p.type+'」').join('、')}` };
+    message:`本月家臣提案：${created.map(p=>nameOf(g,p.proposerId)+'「'+p.type+'」').join('、')}` };
 }
 function expireProposals(g) {
   const c = ensure(g); let expired = 0; const notes = [];
@@ -229,7 +230,7 @@ function addDaimyoAgenda(g, body) {
     targetName:body.targetName||body.type, level, supporters:st.supporters, opponents:st.opponents, status:'待議' };
   c.daimyoAgenda.push(item);
   return { success:true, implemented:true, item,
-    message:`大名議程「${item.type}・${item.targetName}」已列入評定間：支持${st.supporters.length}人、反對${st.opponents.length}人` };
+    message:`大名議程「${item.type}・${item.targetName}」已列入評定間：${D.supportGrade(st.supporters.length, st.opponents.length)}` };
 }
 
 // F033 議程排序
@@ -246,10 +247,10 @@ function setAgenda(g, body) {
       return fail('大事不可降級為小事偷渡，請照大事排入議程');
     points += LEVEL_POINTS[item.level] || 2; }
   if (points > AGENDA_POINT_LIMIT)
-    return fail(`本月議程點數不足：需${points}點、上限${AGENDA_POINT_LIMIT}點，請減少議案或擱置下月`);
+    return fail('本月評定時間不足，請減少議案或擱置下月');
   c.agenda = { turn:g.currentTurn, points, items:[...ids] };
   return { success:true, implemented:true, agenda:c.agenda,
-    message:`本月評定議程已排定${ids.length}案，佔用議程點數${points}/${AGENDA_POINT_LIMIT}` };
+    message:'本月評定議程已排定' };
 }
 
 // F034/F035 裁決理由與忠誠三層
@@ -310,12 +311,12 @@ module.exports = { label: LABEL, implemented: true, TOPICS, openCouncil, decide,
     if (!c.proposals.some(p=>p.turn===g.currentTurn)) generateProposals(g);
     const pendingItems = [...c.proposals.filter(p=>p.status==='待議'), ...c.daimyoAgenda.filter(a=>a.status==='待議')];
     const itemLabel = it => c.proposals.includes(it)
-      ? `家臣提案・${nameOf(g,it.proposerId)}「${it.type}」（${it.level}，支持${it.supporters.length}/反對${it.opponents.length}）`
-      : `大名議程「${it.type}・${it.targetName}」（${it.level}，支持${it.supporters.length}/反對${it.opponents.length}）`;
+      ? `家臣提案・${nameOf(g,it.proposerId)}「${it.type}」（${it.level}，${D.supportGrade(it.supporters.length, it.opponents.length)}）`
+      : `大名議程「${it.type}・${it.targetName}」（${it.level}，${D.supportGrade(it.supporters.length, it.opponents.length)}）`;
     return { title: '評議・評定間',
       lines: [
         ...(c.pending ? c.pending.members.map(m => m.opinion) : ['目前無進行中的評議，選擇議題召開。']),
-        `本月家臣提案${c.proposals.filter(p=>p.turn===g.currentTurn).length}案、大名議程${c.daimyoAgenda.filter(a=>a.status==='待議').length}案待議；議程點數上限${AGENDA_POINT_LIMIT}（小事1/中事2/大事3）`,
+        '本月家臣提案與大名議程待議；評定時間有限，大事佔時最久、小事最省',
         ...(pendingItems.length ? pendingItems.map(it=>itemLabel(it)+(it.deadlineTurn!=null&&it.deadlineTurn<g.currentTurn?'（已逾期）':'')) : ['本月家臣無提案，議程清空']),
         ...c.decisions.slice(-3).map(d=>`裁決紀錄：${d.verdict}（理由${d.reasonLabel}），${d.atmosphere}`),
         ...c.history.slice(-3).map(h => `評議「${h.topic}」裁決：${h.decision === 'execute' ? '執行' : '否決'}`)],

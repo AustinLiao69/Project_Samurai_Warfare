@@ -2,6 +2,7 @@
 // 核心系統狀態機（SRS_0002 §2.3 回合流程、§6.1 列舉、FR-CORE-003/004/005/007）
 // 子系統內部邏輯不在本模組：政務呼叫委派 modules/，未實作者回傳結構化「模組未實作」。
 
+const D = require('./display');
 const GamePhase = Object.freeze({
   MAIN_MENU: 'MAIN_MENU', POLITICS: 'POLITICS', MILITARY: 'MILITARY',
   COUNCIL: 'COUNCIL', INTELLIGENCE: 'INTELLIGENCE', TURN_END: 'TURN_END',
@@ -154,7 +155,7 @@ class GameState {
       const own = a.factionId === this.data.playerFactionId;
       if (own || a.scouted) {
         return { id: a.id, rumor: false, provinceId: a.provinceId,
-          label: `⚑ ${this.retainerName(a.commanderId)} 軍 ${a.troops} 人${a.direction ? '（' + a.direction + '）' : ''}` };
+          label: `⚑ ${this.retainerName(a.commanderId)}軍 兵力 ${a.troops} 人${a.direction ? '（' + a.direction + '）' : ''}` };
       }
       return { id: a.id, rumor: true, provinceId: a.provinceId, label: '謠言：似有大軍集結（未偵查）' };
     });
@@ -167,9 +168,9 @@ class GameState {
     if (!p) return null;
     const owner = this.faction(p.factionId);
     return { id: p.id, name: p.name, factionName: owner.name, holderName: this.retainerName(p.holderId),
-      castles: p.castles.map(c => ({ id: c.id, name: c.name, level: c.level,
+      castles: p.castles.map(c => ({ id: c.id, name: c.name, levelGrade: D.castleGrade(c.level),
         lordName: this.retainerName(c.assignedRetainerId),
-        districts: c.districts.map(d => ({ ...d })) })) };
+        districts: c.districts.map(d => ({ id: d.id, name: d.name, type: d.type, outputGrade: D.outputGrade(d.output), garrison: d.garrison || 0, facilities: d.facilities || [] })) })) };
   }
 
   // 回合結束（SRS §2.3 流程）：各結算步驟委派子系統，未實作步驟明記於 log，不假裝結算
@@ -191,7 +192,7 @@ class GameState {
     this.data.currentMonth += 1;
     if (this.data.currentMonth > 12) { this.data.currentMonth = 1; this.data.currentYear += 1; }
     this.phase = GamePhase.POLITICS;
-    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，評定間開始`;
+    const msg = '新月份，評定間開始';
     this.log.push(msg);
     return { steps, snapshot: this.snapshot() };
   }

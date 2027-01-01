@@ -223,6 +223,7 @@ app.post('/api/modules/:name/:action', (req, res) => {
   const m = MODULES[req.params.name];
   if (!m || !m.action) return res.status(404).json({ success: false, message: '找不到該模組操作' });
   const result = m.action(game.data, req.params.action, req.body || {});
+  if (result.changes && typeof result.changes === 'object') result.changes = result.message || '已執行';
   if (!result.changes) result.changes = result.message || (result.success ? '執行完成' : '未執行');
   if (!result.reportQuality) result.reportQuality = result.success ? '負責人回報：已完成並回報結果' : '負責人回報：未執行，原因如上';
   res.status(result.success ? 200 : 400).json({ ...result, panel: m.panel(game.data), snapshot: game.snapshot() });
@@ -237,7 +238,7 @@ app.post('/api/saves/:slot', async (req, res) => {
   if (!requireGame(res)) return;
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SLOTS) {
-    return res.status(400).json({ success: false, message: `存檔槽位須為 1 至 ${MAX_SLOTS}` });
+    return res.status(400).json({ success: false, message: '存檔位置不正確' });
   }
   try {
     const info = await saveSystem.saveGame(slot, game.data, req.body && req.body.name);
@@ -247,7 +248,7 @@ app.post('/api/saves/:slot', async (req, res) => {
 app.post('/api/saves/:slot/load', async (req, res) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 0 || slot > MAX_SLOTS) {
-    return res.status(400).json({ success: false, message: `存檔槽位須為 0 至 ${MAX_SLOTS}` });
+    return res.status(400).json({ success: false, message: '存檔位置不正確' });
   }
   try {
     const data = await saveSystem.loadGame(slot);
@@ -258,7 +259,7 @@ app.post('/api/saves/:slot/load', async (req, res) => {
 app.delete('/api/saves/:slot', async (req, res) => {
   const slot = Number(req.params.slot);
   if (!Number.isInteger(slot) || slot < 1 || slot > MAX_SLOTS) {
-    return res.status(400).json({ success: false, message: `存檔槽位須為 1 至 ${MAX_SLOTS}` });
+    return res.status(400).json({ success: false, message: '存檔位置不正確' });
   }
   try { res.json({ success: await saveSystem.deleteSlot(slot) }); }
   catch (err) { res.status(500).json({ success: false, message: err.message }); }

@@ -15,7 +15,7 @@ test('F011 財政頁列出每個自家郡年貢率', () => {
     const line = lines.find(l => l.includes(d.name));
     assert.ok(line, `缺 ${d.name}：${lines.join('|')}`);
     assert.ok(line.includes(c.name), line);
-    assert.ok(line.includes(`年貢率 ${Math.round(d.taxRate * 100)}%`), line);
+    assert.ok(/年貢(輕徭|寬鬆|適中|沉重|苛重)/.test(line) && !/%/.test(line), line);
   }
   assert.ok(!/NaN|undefined|owari_|mikawa_/.test(lines.join('\n')), lines.join('|'));
 });
@@ -26,15 +26,15 @@ test('F011 各郡年貢率不同時逐郡顯示，改率後同步', () => {
   territory.setTaxRate(g, own[0].d.id, 0.45);
   if (own[1]) territory.setTaxRate(g, own[1].d.id, 0.15);
   const lines = territory.financeLines(g);
-  assert.ok(lines.find(l => l.includes(own[0].d.name)).includes('年貢率 45%'));
-  if (own[1]) assert.ok(lines.find(l => l.includes(own[1].d.name)).includes('年貢率 15%'));
+  assert.ok(lines.find(l => l.includes(own[0].d.name)).includes('年貢苛重'));
+  if (own[1]) assert.ok(lines.find(l => l.includes(own[1].d.name)).includes('年貢寬鬆'));
 });
 
-test('F011 舊存檔缺 taxRate 以預設 30% 顯示；無自家郡空狀態', () => {
+test('F011 舊存檔缺 taxRate 以預設適中顯示；無自家郡空狀態', () => {
   const g = buildScenario();
   for (const { d } of territory.ownDistricts(g)) delete d.taxRate;
   const lines = territory.financeLines(g);
-  assert.ok(lines.some(l => l.includes('年貢率 30%')), lines.join('|'));
+  assert.ok(lines.some(l => l.includes('年貢適中')), lines.join('|'));
   g.playerFactionId = 'no_such_faction';
   assert.ok(territory.financeLines(g).some(l => l.includes('尚無自家郡')));
 });

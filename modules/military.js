@@ -5,7 +5,8 @@ const retainer = require('./retainer');
 const territory = require('./territory');
 const intrigue = require('./intrigue');
 const evaluation = require('./evaluation');
-const LABEL = '軍事（0006）';
+const LABEL = '軍事';
+const D = require('../core/display');
 const MARU = ['城門區（外郭）', '三之丸', '二之丸', '一之丸', '本丸'];
 const fail = m => ({ success: false, implemented: true, message: m });
 function ensure(g) {
@@ -50,7 +51,7 @@ function recruitPeasants(g, districtId) { // FR-MIL-001/003/006
     status: '集結中', readyTurn: g.currentTurn + 1, morale: 60, commanderId: null };
   m.units.push(unit);
   return { success: true, implemented: true, unit,
-    message: `${d.name}召集 ${amount} 人，集結需 1 個月（前3月自負軍糧），農業收成將下滑` };
+    message: `${d.name}召集兵力 ${amount} 人，集結需時，初期自負軍糧，農業收成將下滑` };
 }
 function castleForcesCap(g) { let cap = 0;
   for (const p of g.provinces.filter(p => p.factionId === g.playerFactionId))
@@ -72,8 +73,8 @@ function deploy(g, { commanderId, viceId, route, costShareHouse }) { // FR-MIL-0
     -Math.round((1 - share) * 10), '軍費由家臣團分擔');
   const councilTrigger = troops > total * 0.3;
   return { success: true, implemented: true, unit, councilTrigger,
-    message: `${cmd.name}率家臣團 ${troops} 人出兵（本家軍費分擔 ${Math.round(share * 100)}%）` +
-      (councilTrigger ? '；兵力超過本家總兵力30%，應觸發軍事評議（0007）' : '') };
+    message: `${cmd.name}率家臣團兵力 ${troops} 人出兵（軍費${share>=1?'全由本家負擔':share>=0.5?'本家負擔較多':'家臣團負擔較多'}）` +
+      (councilTrigger ? '；出兵規模甚大，應觸發軍事評議' : '') };
 }
 function power(troops, evalMilitary, morale) {
   return troops * (0.5 + (evalMilitary || 50) / 100) * ((morale == null ? 80 : morale) / 100); }
@@ -107,7 +108,7 @@ function estimateBattle(g, { unitId, targetType, targetId, mode }) {
   if (targetType === 'castle' && mode === 'siege') def *= 0.8;
   const label = winRateLabel(atk, def);
   return { success: true, implemented: true, winRateLabel: label, targetName,
-    message: `戰前評定：攻擊${targetName}勝率${label}（我軍 ${unit.troops} 人對守軍 ${defenderTroops} 人${vice ? '，副將' + vice.name + '助陣' : ''}${unit.route ? '，路線' + unit.route : ''}）` };
+    message: `戰前評定：攻擊${targetName}勝率${label}（我軍兵力 ${unit.troops} 人對守軍兵力 ${defenderTroops} 人${vice ? '，副將' + vice.name + '助陣' : ''}${unit.route ? '，路線' + unit.route : ''}）` };
 }
 function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
   const m = ensure(g); const unit = m.units.find(u => u.id === unitId);
@@ -137,7 +138,7 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
     unit.morale = Math.max(0, unit.morale - 5);
     captured = castle.siegeSupply <= 0;
     result = captured ? `${targetName}軍糧耗盡，開城投降` :
-      `包圍${targetName}，守方軍糧剩 ${castle.siegeSupply}（每回合消耗 ${drain}）`;
+      `包圍${targetName}，守方軍糧${castle.siegeSupply>0?'尚存':'將盡'}`;
   } else {
     if (targetType === 'castle') { // 攻城多丸推進
       let remaining = atk;
@@ -149,7 +150,7 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
     const lossRate = Math.min(0.6, def / (atk + def) * 0.5);
     losses = Math.round(unit.troops * lossRate);
     unit.troops -= losses; unit.morale = Math.max(0, unit.morale - Math.round(lossRate * 40));
-    result = `${targetType === 'castle' ? '攻城' : '野戰'}${targetName}：${captured ? '勝利，佔領' : '敗退'}，我軍損失 ${losses} 人，士氣 ${unit.morale}`;
+    result = `${targetType === 'castle' ? '攻城' : '野戰'}${targetName}：${captured ? '勝利，佔領' : '敗退'}，我軍損失兵力 ${losses} 人，士氣${D.grade100(unit.morale)}`;
     evaluation.recordAction(g, cmd.id, 'military', captured);
   }
   result = `戰前評定勝率${est.winRateLabel}。` + result;
@@ -165,8 +166,8 @@ function battle(g, { unitId, targetType, targetId, mode }) { // FR-MIL-012~018
       fromFactionId: province.factionId, attackerCommanderId: cmd.id,
       attackerTroops: unit.troops, totalAttackerTroops: unit.troops, turn: g.currentTurn });
     province.factionId = g.playerFactionId; province.holderId = player(g).daimyoId;
-    cmd.merits = cmd.merits || []; cmd.merits.push(`第${g.currentTurn}回合 戰功：佔領${targetName}`); if (cmd.merits.length > 50) cmd.merits.shift();
-    result += '；已佔領，待處置（0009）';
+    cmd.merits = cmd.merits || []; cmd.merits.push(`戰功：佔領${targetName}`); if (cmd.merits.length > 50) cmd.merits.shift();
+    result += '；已佔領，待處置';
   }
   return { success: true, implemented: true, captured, layers, message: result };
 }
@@ -195,15 +196,15 @@ function battleReportPanel(g) { // F029 戰報：軍奉行下獨立頁，戰報�
   if (!battles.length) return { title: '戰報', lines: ['尚無戰報：出兵作戰後，戰果會記錄在此。'],
     actions: [], note: '戰報由軍奉行彙整：每場戰鬥的回合、主將、目標、勝率評定、損失與結果。' };
   const wins = battles.filter(x => x.captured).length;
-  const lines = [`戰報共 ${battles.length} 場（佔領 ${wins} 場）`];
+  const lines = ['戰報紀錄如下（最新在上）'];
   for (const b of battles) {
     const cmd = g.retainers.find(r => r.id === b.commanderId);
-    const when = b.year != null && b.month != null ? `${b.year}年${b.month}月` : `第${b.turn}回合`;
+    const when = '戰事';
     lines.push(`${when} 戰果：${b.result}`);
     const detail = [cmd ? `主將 ${cmd.name}` : null,
       b.targetName ? `目標 ${b.targetName}` : null,
       b.winRateLabel ? `戰前評定勝率${b.winRateLabel}` : null,
-      b.losses != null ? `我軍損失 ${b.losses} 人` : null,
+      b.losses != null ? `我軍損失兵力 ${b.losses} 人` : null,
       b.captured ? '已佔領，待處置' : null].filter(Boolean).join('・');
     if (detail) lines.push(detail);
     if (b.layers && b.layers.length) lines.push(...b.layers);
@@ -226,8 +227,8 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
     const totalForces = retainerForces + castleForces + peasantForces;
     return { title: '軍事', lines: [
       `全勢力兵力 ${totalForces}（家臣團 ${retainerForces}＋城兵 ${castleForces}＋農民兵 ${peasantForces}）`,
-      `城兵上限合計 ${castleForcesCap(g)}（城等級×500）；軍糧 ${player(g).militarySupply}`,
-      ...(m.units.length ? m.units.map(u => `${unitDisplayName(g, u)} ${u.troops}人 ${u.status} 士氣${u.morale}`) : ['尚無出兵單位']),
+      `城兵上限合計兵力 ${castleForcesCap(g)} 人；軍糧 ${player(g).militarySupply}`,
+      ...(m.units.length ? m.units.map(u => `${unitDisplayName(g, u)} 兵力${u.troops}人 ${u.status} 士氣${D.grade100(u.morale)}`) : ['尚無出兵單位']),
       '戰果紀錄請至軍奉行「戰報」查看。'],
       actions: [
         { id: 'recruit', label: '召集', fields: [{ name: 'districtId', label: '郡',
@@ -236,16 +237,16 @@ module.exports = { label: LABEL, implemented: true, MARU, recruitPeasants, deplo
           { name: 'commanderId', label: '主將', options: leaders.map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) },
           { name: 'viceId', label: '副將', options: leaders.map(r => ({ value: r.id, label: r.name })) },
           { name: 'route', label: '進軍路線', options: [{value:'直進',label:'直進'},{value:'迂迴',label:'迂迴'}] },
-          { name: 'costShareHouse', label: '本家軍費分擔比例（0–1）', type: 'number', value: 1 }] },
+          { name: 'costShareHouse', label: '軍費負擔', options: [{value:'1',label:'全由本家負擔'},{value:'0.7',label:'本家負擔較多'},{value:'0.4',label:'家臣團負擔較多'}] }] },
         { id: 'estimate', label: '戰前評定（文字勝率）', fields: [
-          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${unitDisplayName(g, u)}${u.troops}人` })) },
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${unitDisplayName(g, u)}兵力${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] },
         { id: 'battle', label: '攻擊（野戰/圍城/攻城）', fields: [
-          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${unitDisplayName(g, u)}${u.troops}人` })) },
+          { name: 'unitId', label: '單位', options: m.units.map(u => ({ value: u.id, label: `${unitDisplayName(g, u)}兵力${u.troops}人` })) },
           { name: 'target', label: '目標', options: targets },
           { name: 'mode', label: '方式', options: [{ value: 'field', label: '野戰/強攻' }, { value: 'siege', label: '圍城（僅城）' }] }] }],
-      note: '戰前評定：依兵力、主副將能力、士氣、路線與城防計算，勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置（0009）。' }; },
+      note: '戰前評定：依兵力、主副將能力、士氣、路線與城防計算，勝率以文字顯示（優勢／均勢／劣勢）。戰棋地圖、地形、特殊攻城兵未實作；佔領後待處置。' }; },
   action(g, id, body) {
     if (id === 'recruit') return recruitPeasants(g, body.districtId);
     if (id === 'deploy') return deploy(g, body);

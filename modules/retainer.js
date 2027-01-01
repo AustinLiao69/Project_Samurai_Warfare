@@ -6,7 +6,7 @@
 const { notImplemented } = require('../core/gameState');
 const intrigue = require('./intrigue');
 const evaluation = require('./evaluation');
-const LABEL = '家臣團（0003）';
+const LABEL = '家臣團';
 
 const RANK = Object.freeze({
   DAIMYO: '大名', SHUKURO: '宿老', KARO: '家老', ZOKUSHIN: '屬臣',
@@ -78,10 +78,10 @@ function canAppoint(gameData, superiorId, newRank) {
   const subs = subordinates(gameData, superiorId);
   if (newRank === '部將' || newRank === '侍大將') {
     const groups = subs.filter(r => r.rank === '部將' || r.rank === '侍大將').length;
-    if (groups >= rules._groups) return { ok: false, message: `${sup.name}的下級家臣團已滿（最多 ${rules._groups} 個）` };
+    if (groups >= rules._groups) return { ok: false, message: `${sup.name}的下級家臣團已滿` };
   } else if (rules[newRank] != null) {
     const n = subs.filter(r => r.rank === newRank).length;
-    if (n >= rules[newRank]) return { ok: false, message: `${sup.name}的「${newRank}」名額已滿（最多 ${rules[newRank]} 名）` };
+    if (n >= rules[newRank]) return { ok: false, message: `${sup.name}的「${newRank}」名額已滿` };
   }
   return { ok: true };
 }

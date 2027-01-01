@@ -1,0 +1,20 @@
+'use strict';
+// 數字顯示定版（2027-01-01）：畫面除兵力／金／糧外不得有數字，其餘一律文字分級。
+const grade = (v, cuts, labels) => { const n = Number(v) || 0; for (let i = 0; i < cuts.length; i++) if (n < cuts[i]) return labels[i]; return labels[labels.length - 1]; };
+const grade100 = v => grade(v, [20, 40, 60, 80], ['低迷', '偏低', '平穩', '良好', '鼎盛']);
+const loyaltyGrade = v => grade(v, [20, 40, 60, 80], ['離心', '動搖', '平穩', '忠誠', '死忠']);
+const moraleGrade = v => grade(v, [20, 40, 60, 80], ['民怨沸騰', '不安', '平穩', '安居', '歸心']);
+const taxGrade = rate => grade((Number(rate) || 0) * 100, [15, 25, 35, 45], ['輕徭', '寬鬆', '適中', '沉重', '苛重']);
+const outputGrade = v => grade(v, [80, 110, 140, 170], ['貧瘠', '偏低', '中等', '豐饒', '富庶']);
+const kokudakaGrade = v => grade(v, [8000, 11000, 14000, 17000], ['小知行', '偏小', '中等', '豐厚', '大知行']);
+const qualityGrade = v => grade(v, [40, 55, 70, 85], ['粗疏', '平平', '穩妥', '精良', '卓越']);
+const relationGrade = v => grade(v, [30, 50, 70, 85], ['敵對', '冷淡', '中立', '友好', '親密']);
+const dissatisfactionGrade = v => grade(v, [1, 20, 40, 60], ['無不滿', '略有不滿', '不滿', '怨懟', '積怨深重']);
+const levelGrade = v => ['初階', '進階', '精熟', '高超', '出神入化'][Math.min(4, Math.max(0, (Number(v) || 1) - 1))];
+const castleGrade = v => ['小城', '中城', '大城', '堅城', '名城'][Math.min(4, Math.max(0, (Number(v) || 1) - 1))];
+const facilityGrade = v => ['未整備', '初具規模', '整備', '繁盛', '鼎盛'][Math.min(4, Math.max(0, Number(v) || 0))];
+const countGrade = v => grade(v, [1, 3, 6, 11], ['無', '少數', '若干', '眾多', '大批']);
+const supportGrade = (s, o) => s > o ? '支持者居多' : o > s ? '反對者居多' : '支持反對相持';
+const progressGrade = v => grade(v, [1, 34, 67, 100], ['未著手', '剛起步', '進行中', '將近完成', '完成']);
+const changeWord = d => d > 0 ? '上升' : d < 0 ? '下降' : '不變';
+module.exports = { grade, grade100, loyaltyGrade, moraleGrade, taxGrade, outputGrade, kokudakaGrade, qualityGrade, relationGrade, dissatisfactionGrade, levelGrade, castleGrade, facilityGrade, countGrade, supportGrade, progressGrade, changeWord };

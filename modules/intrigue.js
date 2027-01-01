@@ -1,7 +1,7 @@
 'use strict';
 // 謀略模組（0004 v1.0 / SRS_0004 FR-INT-001~013）：忠誠唯一屬性、文字分級、
 // 情報遮蔽（過期分級）、獎賞、叛亂觸發。派系行為細則屬 0010，忍者屬 0008。
-const LABEL = '謀略（0004）';
+const LABEL = '謀略';
 const LEVELS = [
   { min: 91, label: '臣服如山', desc: '眼神堅定，誓死追隨殿下。' },
   { min: 76, label: '忠心耿耿', desc: '神色恭敬，行事毫不遲疑。' },
@@ -83,7 +83,7 @@ module.exports = { label: LABEL, implemented: true, LEVELS, REWARDS, levelOf, di
       { name: 'retainerId', label: '對象', options: g.retainers.filter(r => r.factionId !== g.playerFactionId).map(r => ({ value: r.id, label: r.name })) }] })).concat([ { id: 'reward', label: '獎賞家臣', fields: [
       { name: 'retainerId', label: '家臣', options: assess(g).map(a => ({ value: a.id, label: a.name })) },
       { name: 'rewardType', label: '獎賞', options: Object.keys(REWARDS).map(k => ({ value: k, label: `${k}（耗金${REWARDS[k].cost}）` })) }] }]),
-     note: '謀略：離間／流言／招降（選負責人＋對象，負責人智謀影響效果）。忠誠只顯示文字分級；未探查時為過期資訊，低忠誠須高階忍者（0008）揭露。' }; },
+     note: '謀略：離間／流言／招降（選負責人＋對象，負責人智謀影響效果）。忠誠只顯示文字分級；未探查時為過期資訊，低忠誠須高階忍者揭露。' }; },
   action(g, id, body) { if (id === 'reward') return reward(g, body.retainerId, body.rewardType); if(['sow','recruit','rumor'].includes(id)){
       const resp = g.retainers.find(x => x.id === body.responsibleId);
       if (!resp || resp.factionId !== g.playerFactionId) return { success: false, implemented: true, message: '請選擇自家負責家臣' };

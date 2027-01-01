@@ -35,13 +35,13 @@ test('F008 法令三類/負責人/反對者/廢止入口', () => {
   assert.equal(territory.action(g, 'abolish_law', { law: '撰錢令' }).success, true);
   assert.ok(!g.politics.laws.includes('撰錢令'));
 });
-test('F003 知行石高與現持有人', () => {
+test('F003 知行大小分級與現持有人', () => {
   const g = buildScenario();
   const grant = territory.panel(g).actions.find(a => a.id === 'grant');
   const label = grant.fields[0].options[0].label;
-  assert.ok(/石高\d+石/.test(label) && label.includes('現持有人'), label);
+  assert.ok(/(小知行|偏小|中等|豐厚|大知行)/.test(label) && label.includes('現持有人') && !/\d/.test(label), label);
   const r = territory.grantTerritory(g, 'owari_niwa', 'niwa_nagahide');
-  assert.ok(r.kokudaka > 0 && r.message.includes('石高'));
+  assert.ok(r.kokudaka > 0 && !/\d/.test(r.message));
   const label2 = territory.panel(g).actions.find(a => a.id === 'grant').fields[0].options.find(o => o.value === 'owari_niwa').label;
   assert.ok(label2.includes('丹羽長秀'), label2);
 });

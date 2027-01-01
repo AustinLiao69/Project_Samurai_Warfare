@@ -71,8 +71,8 @@ test('F013 舊存檔單位缺 districtId／commanderId 仍中文顯示、不露 
   const p = military.panel(g);
   const text = visibleText(p);
   assert.ok(!ENGLISH_ID.test(text), text);
-  assert.ok(p.lines.some(l => /兵 450人 待命 士氣60/.test(l)), p.lines.join('|'));
-  assert.ok(p.lines.some(l => l.includes('家臣團 1000人')), p.lines.join('|'));
+  assert.ok(p.lines.some(l => /兵 兵力450人 待命 士氣良好/.test(l)), p.lines.join('|'));
+  assert.ok(p.lines.some(l => l.includes('家臣團 兵力1000人')), p.lines.join('|'));
 });
 
 test('F013 unitDisplayName：郡兵／主將家臣團／防呆', () => {

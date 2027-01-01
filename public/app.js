@@ -100,7 +100,7 @@ async function loadAllPages() {
   for (const [name] of MODULE_BUTTONS) openModulePanel(name);
 }
 function renderHud(s) {
-  const era = s.year === 1560 ? '永祿三年' : s.year + '年';
+  const kanji=['','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十']; const era = '永祿' + (kanji[s.year-1557] || '') + '年';
   const months = ['一','二','三','四','五','六','七','八','九','十','十一','十二'];
   $('#hud').innerHTML = `<span>${era}${months[s.month-1]}月</span>` +
     `<span>${s.playerFaction.name}</span>`;
@@ -113,7 +113,7 @@ function renderMap(map) {
     const armies = map.armies.filter(a => a.provinceId === p.id)
       .map(a => `<div class="army${a.rumor ? ' rumor' : ''}">${a.label}</div>`).join('');
     return `<div class="province" data-province="${p.id}" style="background:${p.color}">
-      <h3>${p.name}</h3><div>${p.factionName}・城 ${p.castleCount} 座</div>
+      <h3>${p.name}</h3><div>${p.factionName}</div>
       <div class="badge">${p.badge}</div>${armies}</div>`;
   }).join('');
   document.querySelectorAll('.province').forEach(el => {
@@ -128,10 +128,10 @@ function renderLocal(local) {
   const el = $('#localMap'); el.hidden = false;
   $('#mapTitle').innerHTML = `地方地圖 — ${local.name}（${local.factionName}，知行：${local.holderName}） ` +
     '<button id="backMap">回全國地圖</button>';
-  el.innerHTML = local.castles.map(c => `<h3>${c.name}（Lv${c.level}，城主：${c.lordName}）</h3>
-    <table><tr><th>郡</th><th>類型</th><th>產能</th><th>駐兵</th><th>忠誠度</th><th>設施</th></tr>
-    ${c.districts.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${d.output}</td>` +
-      `<td>${d.garrison}</td><td>${d.loyalty}</td><td>${d.facilities.join('、') || '—'}</td></tr>`).join('')}
+  el.innerHTML = local.castles.map(c => `<h3>${c.name}（${c.levelGrade}，城主：${c.lordName}）</h3>
+    <table><tr><th>郡</th><th>類型</th><th>產能</th><th>駐兵兵力</th><th>設施</th></tr>
+    ${c.districts.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${d.outputGrade}</td>` +
+      `<td>${d.garrison}</td><td>${d.facilities.join('、') || '—'}</td></tr>`).join('')}
     </table>`).join('');
   $('#backMap').onclick = async () => renderMap((await post('/api/map/exit-local')).map);
 }
@@ -364,7 +364,7 @@ $('#endTurn').onclick = async () => {
   if (!r.success) return showDialog('結束回合', `<p>${r.message}</p>`);
   renderHud(r.snapshot); renderMap(r.map);
   const steps = r.steps.map(s => `<li>${s.step}：${s.implemented ? '已結算' : '未實作（' + s.message + '）'}</li>`).join('');
-  showDialog('回合結束', `<ul>${steps}</ul><p>已自動存檔（${r.autoSave.name}）。</p><p>新月份開始，召開評定會議。</p>`,
+  showDialog('回合結束', `<ul>${steps}</ul><p>已自動存檔。</p><p>新月份開始，召開評定會議。</p>`,
     [{ label: '召開評定', onClick: () => { goToPage('page-council'); openModulePanel('council'); } }, { label: '稍後' }]);
 };
 
@@ -412,11 +412,11 @@ async function runCommand(id) {
 async function openSlots(mode, fromMainMenu) {
   const data = await api('/api/saves');
   const row = (s, isAuto) => {
-    const label = s.empty ? '（空）' : `${s.name} — ${s.year}年${s.month}月・${s.faction}`;
+    const months=['一','二','三','四','五','六','七','八','九','十','十一','十二']; const label = s.empty ? '（空）' : `${s.faction}・${months[(s.month||1)-1]}月`;
     let btn = '';
     if (mode === 'save' && !isAuto) btn = `<button data-save="${s.slot}">儲存</button>`;
     if (mode === 'load' && !s.empty) btn = `<button data-load="${s.slot}">讀取</button>`;
-    return `<div class="slot"><span>${isAuto ? '自動存檔' : '槽位 ' + s.slot}：${label}</span>${btn}</div>`;
+    const kanji=['','一','二','三','四','五','六','七','八','九','十']; return `<div class="slot"><span>${isAuto ? '自動存檔' : '存檔' + kanji[s.slot]}：${label}</span>${btn}</div>`;
   };
   showDialog(mode === 'save' ? '儲存' : '讀取',
     row(data.auto, true) + data.slots.map(s => row(s, false)).join(''));
@@ -425,9 +425,9 @@ async function openSlots(mode, fromMainMenu) {
     const existing = data.slots.find(s => s.slot == slot);
     const doSave = async () => {
       const r = await post(`/api/saves/${slot}`, {});
-      showDialog('儲存', `<p>${r.success ? `已儲存至槽位 ${slot}（${r.slot.name}）。` : r.message}</p>`);
+      showDialog('儲存', `<p>${r.success ? '已儲存。' : r.message}</p>`);
     };
-    if (existing && !existing.empty) confirmDialog('覆寫存檔', `槽位 ${slot} 已有存檔，確定覆寫嗎？`, doSave);
+    if (existing && !existing.empty) confirmDialog('覆寫存檔', '此存檔已有紀錄，確定覆寫嗎？', doSave);
     else doSave();
   });
   document.querySelectorAll('[data-load]').forEach(b => b.onclick = async () => {

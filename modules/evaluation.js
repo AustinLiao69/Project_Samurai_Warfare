@@ -1,7 +1,7 @@
 'use strict';
 // 武將評價模組（0011 v1.0 / SRS_0011 FR-EVAL-001~012）：四面向文字評語、
 // 不露數值/等級標籤、行動統計與評價演化、自創武將屬性範圍。
-const LABEL = '武將評價（0011）';
+const LABEL = '武將評價';
 const WORDS = {
   military: ['不值一提', '稍通軍事', '嶄露頭角', '頗有勇名', '名將之風', '無敵猛將'],
   strategy: ['毫無機鋒', '略有小計', '聰明機智', '奇謀之將', '謀略過人', '智計百出'],
@@ -35,13 +35,13 @@ function recordAction(g, retainerId, dim, success) {
   let target = gradeIndex(r.eval[dim]);
   for (let i = 1; i <= 5; i++) if (count >= THRESHOLDS[i].count && rate >= THRESHOLDS[i].rate) target = Math.max(target, i);
   r.growth = r.growth || [];
-  r.growth.push(`第${g.currentTurn || 1}回合 ${DIM_LABEL[dim]}${success ? '成功' : '失敗'}`);
+  r.growth.push(`${DIM_LABEL[dim]}${success ? '成功' : '失敗'}`);
   if (r.growth.length > 50) r.growth = r.growth.slice(-50);
   let narrative = null;
   if (target > gradeIndex(r.eval[dim])) {
     r.eval[dim] = Math.round(target * 17 + 8); // 提升到新等級中間值 FR-EVAL-005
     narrative = `${r.name}在${DIM_LABEL[dim]}方面${WORDS[dim][target]}，眾人刮目相看。`;
-    r.growth.push(`第${g.currentTurn || 1}回合 ${narrative}`);
+    r.growth.push(narrative);
   }
   return { success: true, implemented: true, narrative,
     message: narrative || `${r.name}${DIM_LABEL[dim]}評價：${word(dim, r.eval[dim])}` };

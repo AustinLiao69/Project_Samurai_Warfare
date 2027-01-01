@@ -23,14 +23,14 @@ test('F019 購買／徵收後總兵糧同步更新', () => {
   assert.ok(territory.supplyLines(g)[0].includes(`目前總兵糧 ${before + 300}`));
 });
 
-test('F019 出兵中單位顯示預估月消耗與可支撐月數', () => {
+test('F019 出兵中單位顯示預估月消耗與支撐分級', () => {
   const g = buildScenario();
   g.military.units = [{ id: 'unit_x', kind: '家臣團', troops: 1000, status: '出兵中',
     commanderId: player(g).daimyoId, costShareHouse: 1, morale: 80 }];
   const lines = territory.supplyLines(g);
-  assert.ok(lines.some(l => l.includes('出兵中 1 單位') && l.includes('1000 人')), lines.join('|'));
+  assert.ok(lines.some(l => l.includes('出兵中兵力共 1000 人')), lines.join('|'));
   assert.ok(lines.some(l => /預估月消耗軍糧 \d+/.test(l)), lines.join('|'));
-  assert.ok(lines.some(l => l.includes('可支撐')), lines.join('|'));
+  assert.ok(lines.some(l => /支撐(不久|數月|頗久|長久)/.test(l)), lines.join('|'));
 });
 
 test('F019 舊存檔缺 militarySupply 以 0 顯示；無出兵顯示無消耗', () => {

@@ -1,5 +1,6 @@
 'use strict';
 // 以人為出發點：工作掛在人身上，奉行是預設工作模組，可挪出/加入
+const D = require('../core/display');
 const DEPARTMENTS = [
   ['政務奉行', ['任命','治理','法令','視察','儀式']],
   ['勘定奉行', ['領國財政']],
@@ -40,7 +41,7 @@ function quality(data, personId) {
 function panel(data) {
   const work = ensureWork(data);
   const lines = work.assignments.map(a =>
-    `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質 ${quality(data, a.personId)}${loadOf(work,a.personId)>4?'，過勞警告':''}）`);
+    `${a.dept}・${a.task} — 負責人 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work, a.personId))}、品質${D.qualityGrade(quality(data, a.personId))}${loadOf(work,a.personId)>4?'，過勞警告':''}）`);
   const people = data.retainers.filter(r => r.factionId === data.playerFactionId && r.rank !== '大名')
     .map(r => ({ id: r.id, name: r.name }));
   people.push({ id: 'common_official', name: '大眾臉文官' });
@@ -61,7 +62,7 @@ function act(data, action, params) {
     if (!a) return { success: false, message: '找不到該工作' };
     if (isDaimyo(data, params.personId)) return { success: false, message: '大名不可擔任工作負責人，請選家臣或大眾臉文官' };
     a.personId = params.personId;
-    return { success: true, message: `「${a.task}」已挪給 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work,a.personId))}、品質 ${quality(data,a.personId)}）` };
+    return { success: true, message: `「${a.task}」已挪給 ${personName(data, a.personId)}（負荷 ${loadLabel(loadOf(work,a.personId))}、品質${D.qualityGrade(quality(data,a.personId))}）` };
   }
   if (action === 'add_work') {
     if (!params.task) return { success: false, message: '請輸入工作名稱' };

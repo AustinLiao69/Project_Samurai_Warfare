@@ -2,24 +2,25 @@
 // 政務補完（0002 核心政務）：施行法令、視察地方（事件池）、舉行典禮。
 const intrigue = require('./intrigue');
 const evaluation = require('./evaluation');
+const D = require('../core/display');
 const fail = m => ({ success: false, implemented: true, message: m });
 const LAWS = {
-  '樂市樂座': { category: '經濟', responsibleRole: '勘定奉行', opponents: '座商人', cost: 300, desc: '廢除座的特權，商業郡產能+10、民心+3',
+  '樂市樂座': { category: '經濟', responsibleRole: '勘定奉行', opponents: '座商人', cost: 300, desc: '廢除座的特權，商業繁盛、民心上升',
     apply(g, f) { ownDistricts(g).forEach(d => { if (d.type === '商業') d.output += 10; d.loyalty = clamp(d.loyalty + 3); }); } },
-  '關所廢止': { category: '經濟', responsibleRole: '勘定奉行', opponents: '關所守衛與地方豪族', cost: 200, desc: '撤除領內關卡，商業郡產能+5、民心+5',
+  '關所廢止': { category: '經濟', responsibleRole: '勘定奉行', opponents: '關所守衛與地方豪族', cost: 200, desc: '撤除領內關卡，商業活絡、民心上升',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '商業') d.output += 5; d.loyalty = clamp(d.loyalty + 5); }); } },
-  '檢地': { category: '內政', responsibleRole: '政務奉行', opponents: '隱田豪族', cost: 400, desc: '清丈田地，農業郡產能+10、民心-5、家臣忠誠+2',
+  '檢地': { category: '內政', responsibleRole: '政務奉行', opponents: '隱田豪族', cost: 400, desc: '清丈田地，農業豐產、民心略降、家臣忠誠上升',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '農業') d.output += 10; d.loyalty = clamp(d.loyalty - 5); });
       ownRetainers(g).forEach(r => intrigue.applyLoyaltyDelta(g, r.id, 2, '檢地')); } },
-  '刀狩令': { category: '軍事', responsibleRole: '軍奉行', opponents: '一揆眾與寺社', cost: 250, desc: '收繳民間兵器，軍事郡駐兵+50、民心-8',
+  '刀狩令': { category: '軍事', responsibleRole: '軍奉行', opponents: '一揆眾與寺社', cost: 250, desc: '收繳民間兵器，駐兵增加、民心下降',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '軍事') d.garrison += 50; d.loyalty = clamp(d.loyalty - 8); }); } },
-  '撰錢令': { category: '經濟', responsibleRole: '勘定奉行', opponents: '惡錢流通的商人', cost: 150, desc: '禁用惡錢，商業產能+5', apply(g){ownDistricts(g).forEach(d=>{if(d.type==='商業')d.output+=5;});} },
-  '分國法': { category: '內政', responsibleRole: '政務奉行', opponents: '守舊派家臣', cost: 350, desc: '制定分國法，民心+5', apply(g){ownDistricts(g).forEach(d=>{d.loyalty=clamp(d.loyalty+5);});} },
+  '撰錢令': { category: '經濟', responsibleRole: '勘定奉行', opponents: '惡錢流通的商人', cost: 150, desc: '禁用惡錢，商業活絡', apply(g){ownDistricts(g).forEach(d=>{if(d.type==='商業')d.output+=5;});} },
+  '分國法': { category: '內政', responsibleRole: '政務奉行', opponents: '守舊派家臣', cost: 350, desc: '制定分國法，民心上升', apply(g){ownDistricts(g).forEach(d=>{d.loyalty=clamp(d.loyalty+5);});} },
 };
 const CEREMONIES = {
-  '圍獵': { cost: 150, desc: '與家臣圍獵，全家臣忠誠+2', loyalty: 2 },
-  '茶會': { cost: 100, desc: '茶會款待重臣，一級家臣忠誠+4', loyalty: 4, ranks: ['宿老', '家老'] },
-  '慶賀': { cost: 200, desc: '慶賀領地安泰，民心+6、全家臣忠誠+1', loyalty: 1, morale: 6 },
+  '圍獵': { cost: 150, desc: '與家臣圍獵，全家臣忠誠上升', loyalty: 2 },
+  '茶會': { cost: 100, desc: '茶會款待重臣，重臣忠誠上升', loyalty: 4, ranks: ['宿老', '家老'] },
+  '慶賀': { cost: 200, desc: '慶賀領地安泰，民心與忠誠上升', loyalty: 1, morale: 6 },
   '接見使節': { cost: 120, desc: '接見朝廷／幕府使節，威望提升（情報府經驗）', agency: true },
 };
 const INSPECT_EVENTS = [
@@ -103,10 +104,10 @@ function inspect(g, districtId, opts={}) {
   if (companion && choice.loyalty) { loyaltyDelta = choice.loyalty; intrigue.applyLoyaltyDelta(g, companion.id, loyaltyDelta, '視察裁決'); }
   const intelDelta = choice.intel || 0; p.intel = (p.intel || 0) + intelDelta;
   if (companion) evaluation.recordAction(g, companion.id, 'politics', moraleDelta >= 0);
-  const fmt = v => (v > 0 ? '+' : '') + v;
+  const fmt = v => D.changeWord(v);
   return { success: true, implemented: true, needsChoice: false, event: { name: ev.name, text: ev.text },
     choice: choice.label, changes: { morale: moraleDelta, loyalty: loyaltyDelta, intel: intelDelta },
-    message: `視察${d.name}${companion ? '（隨行' + companion.name + '）' : ''}裁決：${choice.label} 【${ev.name}】${choice.desc}｜民心變化 ${fmt(moraleDelta)}（現 ${d.loyalty}）｜忠誠變化 ${fmt(loyaltyDelta)}｜情報變化 ${fmt(intelDelta)}` };
+    message: `視察${d.name}${companion ? '（隨行' + companion.name + '）' : ''}裁決：${choice.label} 【${ev.name}】${choice.desc}｜民心${fmt(moraleDelta)}（現${D.moraleGrade(d.loyalty)}）｜忠誠${fmt(loyaltyDelta)}｜情報${fmt(intelDelta)}` };
 }
 function ceremony(g, kind, opts={}) { const host=g.retainers.find(r=>r.id===opts.hostId); const invitee=opts.inviteeId?g.retainers.find(r=>r.id===opts.inviteeId):null; if(opts.inviteeId&&(!invitee||invitee.factionId!==g.playerFactionId)) return fail('請選擇自家邀請對象'); const scale=opts.scale==='大'?2:opts.scale==='小'?0.5:1;
   const p = ensure(g), f = faction(g), c = CEREMONIES[kind];
@@ -122,7 +123,7 @@ function ceremony(g, kind, opts={}) { const host=g.retainers.find(r=>r.id===opts
   if (moraleDelta) ownDistricts(g).forEach(d => { d.loyalty = clamp(d.loyalty + moraleDelta); });
   if (host) evaluation.recordAction(g, host.id, 'charisma', true);
   if (c.agency) { g.intelligence = g.intelligence || { agencyLevel: 1 }; g.intelligence.agencyLevel = (g.intelligence.agencyLevel || 1) + 1; }
-  return { success: true, implemented: true, cost, loyaltyDelta, moraleDelta, inviteeName: invitee ? invitee.name : null, changes: `耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}`, reportQuality: host ? `${host.name}回報：儀式完成` : '主持人回報：儀式完成', message: `舉行「${kind}」${host?'主持人'+host.name+'（魅力加成）':''}${invitee?'，邀請對象'+invitee.name:''}規模${opts.scale||'中'}，耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}：${c.desc}` };
+  return { success: true, implemented: true, cost, loyaltyDelta, moraleDelta, inviteeName: invitee ? invitee.name : null, changes: `耗金${cost}，忠誠${D.changeWord(loyaltyDelta)}，民心${D.changeWord(moraleDelta)}`, reportQuality: host ? `${host.name}回報：儀式完成` : '主持人回報：儀式完成', message: `舉行「${kind}」${host?'主持人'+host.name+'（魅力加成）':''}${invitee?'，邀請對象'+invitee.name:''}規模${opts.scale||'中'}，耗金${cost}，忠誠${D.changeWord(loyaltyDelta)}，民心${D.changeWord(moraleDelta)}：${c.desc}` };
 }
 function abolishLaw(g,name){const p=ensure(g); if(!p.laws.includes(name)) return fail('該法令未施行'); p.laws=p.laws.filter(x=>x!==name); delete p.lawResponsible[name]; const f=g.factions.find(x=>x.id===g.playerFactionId); if(f) f.laws=[...p.laws]; ownDistricts(g).forEach(d=>d.loyalty=clamp(d.loyalty-2)); return {success:true,implemented:true,message:`廢止「${name}」，民心略降`};}
 module.exports = { LAWS, CEREMONIES, INSPECT_EVENTS, applyLaw, inspect, ceremony, abolishLaw };
