@@ -10,6 +10,16 @@ function initialLoyalty(enemyYears, reward) {
   return Math.max(0, Math.min(100, 50 - (enemyYears || 0) * 5 + (REWARD_BONUS[reward] || 0))); }
 function dissatisfaction(base, corpsTroops, totalTroops) {
   return Math.round((base == null ? 10 : base) * (totalTroops ? corpsTroops / totalTroops : 1)); }
+const NEGOTIATE_TERMS = { '保地歸附': '原領主保留領地歸附', '減封歸附': '原領主減封一半歸附，統治衝擊較小', '人質歸附': '原領主送人質歸附，忠誠較高', '賞賜歸附': '耗金300賞賜後歸附，功臣不滿抵消' };
+function negotiate(g, pendingId, term) {
+  const item = pending(g).find(p => p.id === pendingId);
+  if (!item) return fail('找不到待處置的佔領領地（須先攻佔敵領地）');
+  if (!NEGOTIATE_TERMS[term]) return fail(`投降條件須為 ${Object.keys(NEGOTIATE_TERMS).join('／')}`);
+  const province = g.provinces.find(p => p.id === item.provinceId);
+  item.negotiatedTerm = term;
+  return { success: true, implemented: true, term, changes: `已向${province ? province.name : '佔領領地'}提出條件：${term}`,
+    reportQuality: '取次回報：談判條件已送達', message: `投降談判：向${province ? province.name : '佔領領地'}提出「${term}」（${NEGOTIATE_TERMS[term]}），請以投降保地確認執行` };
+}
 function decideTerritory(g, pendingId, choice, opts) {
   opts = opts || {};
   const item = pending(g).find(p => p.id === pendingId);
@@ -25,12 +35,17 @@ function decideTerritory(g, pendingId, choice, opts) {
     return { success: true, implemented: true, nextStep: 2,
       message: `沒收${province.name}，大名直轄；統治衝擊：兵力/年貢減半、民心降至50。請選擇家臣團處理` };
   }
-  if (choice === 'surrender') { // 投降保地
+  if (choice === 'surrender') { // 投降保地（含談判條件）
+    const term = opts.term || item.negotiatedTerm || '保地歸附';
+    if (!NEGOTIATE_TERMS[term]) return fail(`投降條件須為 ${Object.keys(NEGOTIATE_TERMS).join('／')}`);
+    const pf = g.factions.find(f => f.id === g.playerFactionId);
+    if (term === '賞賜歸附') { if (pf.gold < 300) return fail('金錢不足（賞賜歸附需300）'); pf.gold -= 300; opts.reward = opts.reward || '金錢'; }
     const lord = g.retainers.find(r => r.factionId === item.fromFactionId && r.rank === '大名');
     if (lord) { lord.factionId = g.playerFactionId; lord.rank = '家老';
       lord.superiorId = g.factions.find(f => f.id === g.playerFactionId).daimyoId;
-      lord.loyaltyValue = initialLoyalty(opts.enemyYears, opts.reward); lord.knownLoyaltyLevel = null; }
+      lord.loyaltyValue = Math.min(100, initialLoyalty(opts.enemyYears, opts.reward) + (term === '人質歸附' ? 10 : 0)); lord.knownLoyaltyLevel = null; }
     province.holderId = lord ? lord.id : province.holderId;
+    if (term === '減封歸附') for (const c of province.castles) for (const d of c.districts) { d.output = Math.round(d.output * 0.75); d.loyalty = Math.max(0, d.loyalty - 5); }
     let note = '';
     if (!opts.reward) { // 不滿度
       const inc = dissatisfaction(10, item.attackerTroops, item.totalAttackerTroops);
@@ -42,7 +57,7 @@ function decideTerritory(g, pendingId, choice, opts) {
     }
     g.pendingPostWar = pending(g).filter(p => p.id !== pendingId);
     return { success: true, implemented: true,
-      message: `原領主歸附保地，保留領地與家臣團結構${note}` };
+      term, changes: `投降條件${term}成立${note}`, reportQuality: '取次回報：歸附完成', message: `原領主以「${term}」歸附，保留領地與家臣團結構${note}` };
   }
   return fail('領地處置須為 confiscate（沒收）或 surrender（投降保地）');
 }
@@ -100,7 +115,7 @@ function recovery(g) { // FR-PWS-006 統治衝擊恢復
   return { success: true, implemented: true,
     message: notes.length ? notes.join('；') : '統治恢復結算完成' };
 }
-module.exports = { label: LABEL, implemented: true, REWARD_BONUS, initialLoyalty,
+module.exports = { label: LABEL, implemented: true, REWARD_BONUS, NEGOTIATE_TERMS, negotiate, initialLoyalty,
   dissatisfaction, decideTerritory, decideCorps, grantReward, recovery, pending,
   panel(g) { const list = pending(g);
     return { title: '處置', lines: list.length
@@ -111,8 +126,12 @@ module.exports = { label: LABEL, implemented: true, REWARD_BONUS, initialLoyalty
           { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: `佔領${(g.provinces.find(x=>x.id===p.provinceId)||{}).name||''}` })) },
           { name: 'choice', label: '方式', options: [
             { value: 'confiscate', label: '沒收領地' }, { value: 'surrender', label: '投降保地' }] },
+          { name: 'term', label: '投降條件（投降保地時）', options: Object.keys(NEGOTIATE_TERMS).map(k => ({ value: k, label: k })) },
           { name: 'reward', label: '賞賜（投降保地時，可空）', options: [
             { value: '', label: '（無賞賜）' }, ...Object.keys(REWARD_BONUS).map(k => ({ value: k, label: k }))] }] },
+        { id: 'negotiate', label: '投降條件談判', fields: [
+          { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: `佔領${(g.provinces.find(x=>x.id===p.provinceId)||{}).name||''}` })) },
+          { name: 'term', label: '投降條件', options: Object.entries(NEGOTIATE_TERMS).map(([k, v]) => ({ value: k, label: `${k}（${v}）` })) }] },
         { id: 'corps', label: '第二步 家臣團處理', fields: [
           { name: 'pendingId', label: '待處置', options: list.map(p => ({ value: p.id, label: `佔領${(g.provinces.find(x=>x.id===p.provinceId)||{}).name||''}` })) },
           { name: 'choice', label: '方式', options: [
@@ -125,8 +144,9 @@ module.exports = { label: LABEL, implemented: true, REWARD_BONUS, initialLoyalty
           { name: 'reward', label: '賞賜', options: Object.keys(REWARD_BONUS).map(k => ({ value: k, label: k })) }] }],
       note: '沒收有統治衝擊（民心每月恢復）；投降保地無賞賜引發功臣不滿。' }; },
   action(g, id, body) {
+    if (id === 'negotiate') return negotiate(g, body.pendingId, body.term);
     if (id === 'territory') return decideTerritory(g, body.pendingId, body.choice,
-      { reward: body.reward || null });
+      { reward: body.reward || null, term: body.term || null });
     if (id === 'corps') return decideCorps(g, body.pendingId, body.choice, {});
     if (id === 'reward') return grantReward(g, body.retainerId, body.reward);
     return fail('未知操作'); } };

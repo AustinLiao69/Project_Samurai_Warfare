@@ -1,6 +1,8 @@
 'use strict';
 const $ = (s) => document.querySelector(s);
 let politicsMenu = [], commandBar = [];
+const pageHistory = []; let currentPageId = 'page-home';
+function wizardBack() { const prev = pageHistory.pop(); goToPage(prev || 'page-home', true); }
 
 let loadingCount = 0;
 function showLoading() {
@@ -68,7 +70,7 @@ document.querySelectorAll('[data-menu]').forEach(btn => {
       openSlots('load', true);
     } else if (id === 'custom_retainer') {
       showDialog('自創武將', '<label>武將姓名 <input id="customName" maxlength="20"></label>' +
-        '<p>初始評價待 0011 武將評價模組定義（OI-CORE-02）。</p>', [
+        '<p>初始評價依武將評價文字評語顯示。</p>', [
         { label: '取消' },
         { label: '建立', onClick: async () => {
             const name = document.getElementById('customName').value;
@@ -176,7 +178,7 @@ function ensurePage(id, title) {
   if (!el) { el = document.createElement('section'); el.className = 'page module-page'; el.id = id; $('#pages').appendChild(el); }
   el.innerHTML = `<div class="page-banner banner-home">${title}</div>` + '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><div class="sub-body"></div>';
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
-  const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => goToPage('page-home');
+  const wb = el.querySelector('.wizard-back'); if (wb) wb.onclick = () => wizardBack();
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
@@ -188,7 +190,7 @@ function ensurePage(id, title) {
 }
 async function openPoliticsPage(item, sub) {
   if (item.id === 'govern_district') { goToPage('page-territory'); openModulePanel('territory'); return; }
-  const el = ensurePage('politics-' + item.id, item.label); const wb=el.querySelector('.wizard-back'); if(wb) wb.onclick=()=>openPoliticsPage(item);
+  const el = ensurePage('politics-' + item.id, item.label); const wb=el.querySelector('.wizard-back'); if(wb) wb.onclick=()=>{ if (sub) openPoliticsPage(item); else wizardBack(); };
   goToPage(el.id);
   const body = el.querySelector('.sub-body');
   if (item.sub.length && !sub) {
@@ -245,6 +247,47 @@ async function openPoliticsPage(item, sub) {
     };
     return;
   }
+  if (item.id === 'apply_law') {
+    const info = await api('/api/info/retainers');
+    const lawInfo = await post('/api/politics/apply_law', {});
+    const laws = ['樂市樂座','關所廢止','檢地','刀狩令','撰錢令','分國法'];
+    const cats = { '樂市樂座':'經濟','關所廢止':'經濟','撰錢令':'經濟','刀狩令':'軍事','檢地':'內政','分國法':'內政' };
+    if (sub === '廢止法令') {
+      body.innerHTML = `<label>法令 <select id="polLaw">${laws.map(x=>`<option>${x}</option>`).join('')}</select></label><p>${(lawInfo.result||{}).message||''}</p><button class="action-link" id="polGo">廢止法令</button>`;
+      body.querySelector('#polGo').onclick = () => {
+        const law = body.querySelector('#polLaw').value;
+        showDialog('確認執行', `<p>對象：${law}</p><p>負責人：政務奉行</p><p>成本：無</p><p>預期效果：廢止法令，民心略降</p><p>反對者：支持該法令者</p>`, [
+          { label: '取消' }, { label: '確定', onClick: async () => {
+            const r = await post('/api/politics/apply_law', { sub, law });
+            showDialog('結果', `<p>${(r.result||{}).message||'完成'}</p><p>實際變化：${(r.result||{}).changes||(r.result||{}).message||''}</p><p>負責人回報品質：政務奉行回報</p>`); loadAllPages(); } }]);
+      };
+      return;
+    }
+    body.innerHTML = `<p>${(lawInfo.result||{}).message||''}</p>` +
+      `<label>法令（經濟／軍事／內政） <select id="polLaw">${laws.map(x=>`<option ${x===sub?'selected':''}>${x}</option>`).join('')}</select></label>` +
+      `<label>負責人 <select id="polResp">${(info.retainers||[]).filter(x=>x.rank!=='大名').map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
+      '<button class="action-link" id="polGo">施行法令</button>';
+    body.querySelector('#polGo').onclick = () => {
+      const law = body.querySelector('#polLaw').value;
+      const respName = body.querySelector('#polResp').selectedOptions[0].textContent;
+      showDialog('確認執行', `<p>對象：${cats[law]}・${law}</p><p>負責人：${respName}</p><p>成本：見法令清單耗金</p><p>預期效果：見法令清單效果</p><p>反對者：見法令清單反對者</p>`, [
+        { label: '取消' }, { label: '確定', onClick: async () => {
+          const r = await post('/api/politics/apply_law', { sub: law, law, responsibleId: body.querySelector('#polResp').value });
+          const res = r.result || {};
+          showDialog('結果', `<p>${res.message||'完成'}</p><p>實際變化：${res.changes||res.message||''}</p><p>負責人回報品質：${res.reportQuality||''}</p>`); loadAllPages(); } }]);
+    };
+    return;
+  }
+  if (item.id === 'manage_retainers' && sub === '功績紀錄') {
+    const info = await api('/api/info/retainers');
+    body.innerHTML = `<label>家臣 <select id="polRet">${(info.retainers||[]).filter(x=>x.rank!=='大名').map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label><button class="action-link" id="polGo">查看功績紀錄</button>`;
+    body.querySelector('#polGo').onclick = async () => {
+      const r = await api('/api/retainers/' + body.querySelector('#polRet').value + '/profile');
+      const p = r.profile || {};
+      showDialog('功績紀錄', `<p>${p.name||''}功績紀錄：${(p.merits&&p.merits.length)?p.merits.join('、'):'無'}</p>`);
+    };
+    return;
+  }
   if (item.id === 'inspect_territory') {
     const info = await api('/api/info/retainers');
     const terr = await api('/api/modules/territory');
@@ -273,17 +316,18 @@ async function openPoliticsPage(item, sub) {
   if (item.id === 'hold_ceremony') {
     const info = await api('/api/info/retainers');
     body.innerHTML = `<label>主持人 <select id="polHost"><option value="">（無主持人）</option>${(info.retainers||[]).filter(x=>x.rank!=='大名').map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
+      `<label>邀請對象 <select id="polInvitee"><option value="">（全體／依儀式）</option>${(info.retainers||[]).filter(x=>x.rank!=='大名').map(x=>`<option value="${x.id}">${x.name}（${x.rank}）</option>`).join('')}</select></label>` +
       '<label>規模 <select id="polScale"><option>小</option><option selected>中</option><option>大</option></select></label>' +
       `<button class="action-link" id="polGo">舉行${sub}</button>`;
     body.querySelector('#polGo').onclick = async () => {
       const hostId = body.querySelector('#polHost').value || undefined;
       const scale = body.querySelector('#polScale').value;
-      const hostName = body.querySelector('#polHost').selectedOptions[0].textContent;
-      showDialog('確認執行', `<p>舉行${sub}，主持人${hostName}，規模${scale}</p>`, [
+      const hostName = body.querySelector('#polHost').selectedOptions[0].textContent; const inviteeId = body.querySelector('#polInvitee').value || undefined; const inviteeName = body.querySelector('#polInvitee').selectedOptions[0].textContent;
+      showDialog('確認執行', `<p>對象：${sub}</p><p>負責人（主持人）：${hostName}</p><p>邀請對象：${inviteeName}</p><p>成本：依規模計算</p><p>預期效果：忠誠／民心變化</p><p>反對者：無已知反對者</p>`, [
         { label: '取消' },
         { label: '確定', onClick: async () => {
-          const r = await post('/api/politics/hold_ceremony', { sub, kind: sub, hostId, scale });
-          showDialog('儀式結果', `<p>${(r.result||{}).message || '完成'}</p>`);
+          const r = await post('/api/politics/hold_ceremony', { sub, kind: sub, hostId, inviteeId, scale });
+          showDialog('儀式結果', `<p>${(r.result||{}).message || '完成'}</p><p>實際變化：${(r.result||{}).changes||''}</p><p>負責人回報品質：${(r.result||{}).reportQuality||''}</p>`);
           loadAllPages();
         } },
       ]);
@@ -324,7 +368,7 @@ $('#endTurn').onclick = async () => {
     [{ label: '召開評定', onClick: () => { goToPage('page-council'); openModulePanel('council'); } }, { label: '稍後' }]);
 };
 
-// 常駐命令列 8 項
+// 設定選單（開發者選項／讀取／儲存／回到主畫面）
 function buildCommandBar() {
   const bar = $('#settingsMenu'); if (!bar) return; bar.innerHTML = '';
   const devBtn = document.createElement('button'); devBtn.textContent = '開發者選項';
@@ -393,26 +437,15 @@ async function openSlots(mode, fromMainMenu) {
   });
 }
 
-function buildIntelMenu() {
-  const box = $('#intelMenu'); if (!box) return; box.innerHTML = '';
-  [['忍者', () => { goToPage('page-intelligence'); openModulePanel('intelligence'); }],
-   ['領國', () => { goToPage('page-territory'); openModulePanel('territory'); }],
-   ['地圖', () => { const slot = document.getElementById('mapSlot'), m = document.getElementById('mapArea'); if (slot && m) { slot.appendChild(m); m.hidden = false; } goToPage('page-map'); }],
-   ['勢力情報', () => runCommand('faction_info')],
-   ['朝廷情報', () => runCommand('court_info')],
-   ['幕府情報', () => runCommand('shogunate_info')],
-   ['武將情報', () => runCommand('retainer_info')]].forEach(([label, fn]) => {
-    const b = document.createElement('button'); b.textContent = label; b.onclick = fn; box.appendChild(b);
-  });
-}
 function buildPages() {
   const pages = $('#pages');
   MODULE_BUTTONS.forEach(([name, label]) => {
     const sec = document.createElement('section');
     sec.className = 'page module-page'; sec.id = 'page-' + name;
     sec.innerHTML =       `<div class="page-banner ${name==='military'||name==='battle_report'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${label}</div><h2 class="page-title">${label}</h2>`;
-    sec.innerHTML = sec.innerHTML.replace('<h2', '<button class="back-home">← 回評定間</button><h2');
+    sec.innerHTML = sec.innerHTML.replace('<h2', '<button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button><h2');
     sec.querySelector('.back-home').onclick = () => goToPage('page-home');
+    sec.querySelector('.wizard-back').onclick = () => wizardBack();
     pages.appendChild(sec);
   });
   document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
@@ -437,9 +470,12 @@ function watchPageScroll() {
     }, 250);
   });
 }
-function goToPage(id) {
+function goToPage(id, isBack) {
   const pages = $('#pages'), el = document.getElementById(id);
-  if (el) pages.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
+  if (!el) return;
+  if (!isBack && currentPageId && currentPageId !== id) pageHistory.push(currentPageId);
+  currentPageId = id;
+  pages.scrollTo({ left: el.offsetLeft, behavior: 'smooth' });
 }
 init();
 
@@ -472,7 +508,7 @@ function renderRetainerPanel(message) {
   const assignable = flat.filter(x => x.rank !== '大名' && !(x.children && x.children.length)).concat(ronin);
   const supName = id => { const n = flat.find(x => x.id === id); return n ? n.name : ''; };
   const el = $('#page-retainer');
-  el.innerHTML = `<div class="page-banner banner-retainer">${mode === 'manage' ? '任免' : '家臣團'}</div><button class="back-home">← 回評定間</button>` +
+  el.innerHTML = `<div class="page-banner banner-retainer">${mode === 'manage' ? '任免' : '家臣團'}</div><button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button>` +
     '';
   el.innerHTML +=
     '' +
@@ -574,6 +610,7 @@ function renderRetainerPanel(message) {
       renderRetainerPanel(r.message);
     }));
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  const rwb = el.querySelector('.wizard-back'); if (rwb) rwb.onclick = () => wizardBack();
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
@@ -597,8 +634,8 @@ function renderRetainerPanel(message) {
 }
 
 // ---- 模組面板（0004 起）：通用表單渲染，延續戰情室古風 ----
-const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國治理'], ['territory_finance', '領國財政'], ['territory_supply', '領國軍糧'], ['military', '軍事'], ['battle_report', '戰報'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
-const HOME_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
+const MODULE_BUTTONS = [['work', '工作分配'], ['intrigue', '謀略'], ['territory', '領國治理'], ['territory_finance', '領國財政'], ['territory_supply', '領國軍糧'], ['military', '軍事'], ['battle_report', '戰報'], ['intelligence', '忍者'], ['postwar', '處置'], ['faction', '派系思想'], ['evaluation', '武將評價'], ['diplomacy', '外交'], ['council', '評議']];
+const HOME_BUTTONS = [['council', '評議'], ['work', '工作分配'], ['intrigue', '謀略'], ['faction', '派系思想'], ['postwar', '處置'], ['evaluation', '武將評價'], ['diplomacy', '外交']];
 function buildModuleMenu() {
   const karo = $('#karoMenu'); if (karo) { karo.innerHTML = '';
     { const b = document.createElement('button'); b.textContent = '家臣團';
@@ -625,7 +662,7 @@ async function openModulePanel(name, message) {
 }
 function renderModulePanel(name, panel, message) {
   const el = $('#page-' + name);
-  el.innerHTML = `<div class="page-banner ${name==='military'||name==='battle_report'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button>` + '' +
+  el.innerHTML = `<div class="page-banner ${name==='military'||name==='battle_report'?'banner-army':name==='intelligence'?'banner-ninja':name.startsWith('territory')?'banner-map':'banner-retainer'}">${panel.title}</div><button class="back-home">← 回評定間</button><button class="wizard-back">上一步</button>` + '' +
     '<ul class="mod-lines">' + panel.lines.map(l => `<li>${l}</li>`).join('') + '</ul>' +
     (panel.note ? `<p class="ret-meta">${panel.note}</p>` : '') +
     panel.actions.map(a => `<form class="ret-form mod-form" data-action="${a.id}"><h3 class="form-toggle" style="cursor:pointer">${a.label} ▸</h3><div class="form-body" hidden>` +
@@ -639,15 +676,21 @@ function renderModulePanel(name, panel, message) {
     const body = {}; new FormData(form).forEach((v, k) => body[k] = isNaN(v) || v === '' ? v : Number(v));
     const label = form.querySelector('h3').textContent;
     const summary = [...form.querySelectorAll('select,input')].map(el => el.options ? el.options[el.selectedIndex].textContent : el.value).filter(x=>x&&x.trim()).join('、');
-    const ok = await new Promise(res => { showDialog('確認執行', `<p>「${label}」</p><p>${summary}</p><button id="wizYes">確定</button> <button id="wizNo">取消</button>`);
+    const fieldText = [...form.querySelectorAll('label')].map(l => l.textContent.trim());
+    const respField = [...form.querySelectorAll('select,input')].find(el => /負責人|主持人|家臣|主將|使者|受封者/.test(el.closest('label') ? el.closest('label').textContent : ''));
+    const responsible = respField ? (respField.options ? respField.options[respField.selectedIndex].textContent : respField.value) : '負責奉行';
+    const costMatch = label.match(/耗金\s*(\d+)/);
+    const cost = costMatch ? '耗金' + costMatch[1] : (body.amount != null ? '數量／金額 ' + body.amount : '無直接成本');
+    const ok = await new Promise(res => { showDialog('確認執行', `<p>「${label}」</p><p>對象：${summary}</p><p>負責人：${responsible}</p><p>成本：${cost}</p><p>預期效果：${label.replace(' ▸','')}</p><p>反對者：無已知反對者</p><button id="wizYes">確定</button> <button id="wizNo">取消</button>`);
       document.getElementById('wizYes').onclick = () => { $('#overlay').hidden = true; res(true); };
       document.getElementById('wizNo').onclick = () => { $('#overlay').hidden = true; res(false); }; });
     if (!ok) return;
     const r = await post(`/api/modules/${name}/${form.dataset.action}`, body);
     if (r.snapshot) renderHud(r.snapshot);
-    renderModulePanel(name, r.panel || panel); goToPage(el.id); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p>`), 50);
+    renderModulePanel(name, r.panel || panel); goToPage(el.id, true); setTimeout(() => showDialog('結果', `<p>${r.message || (r.success ? '執行完成' : '執行失敗')}</p><p>實際變化：${r.changes || r.message || ''}</p><p>負責人回報品質：${r.reportQuality || ''}</p>`), 50);
   });
   el.querySelector('.back-home').onclick = () => goToPage('page-home');
+  const wb2 = el.querySelector('.wizard-back'); if (wb2) wb2.onclick = () => wizardBack();
   el.querySelectorAll('.wizard-cancel').forEach(b => b.onclick = () => { const fb=b.closest('.form-body'); if(fb) fb.hidden=true; });
   el.querySelectorAll('.form-toggle').forEach(h => h.onclick = () => { const b=h.nextElementSibling; if(b) b.hidden=!b.hidden; });
   el.querySelectorAll('.mod-lines li').forEach(li => { li.style.cursor='pointer'; li.onclick = () => {
@@ -683,7 +726,7 @@ async function openDevOptions() {
     <p>新增家臣 <input id="dvName" placeholder="名字"> <button id="dvAdd">新增</button></p>
     <p>朝廷官職 <input id="dvCourt" placeholder="例 從六位下"> <button id="dvCourtGo">發放</button></p>
     <p>幕府官職 <input id="dvShog" placeholder="例 管領"> <button id="dvShogGo">發放</button></p>
-    `);
+    <p id="dvMsg"></p>`);
   const msg = async (act, body) => { const r = await post('/api/dev/'+act, body);
     document.querySelector('#dvMsg').textContent = r.message || '完成'; loadAllPages(); };
   document.querySelector('#dvRes').onclick = () => msg('resource', { gold:+dvGold.value, supply:+dvSupply.value, prestige:+dvPrestige.value });

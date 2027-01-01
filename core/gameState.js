@@ -7,7 +7,7 @@ const GamePhase = Object.freeze({
   COUNCIL: 'COUNCIL', INTELLIGENCE: 'INTELLIGENCE', TURN_END: 'TURN_END',
 });
 // diplomacy/military 以 lazy require 載入，避免與 retainer→gameState 循環相依
-const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '奉行眾階段', MILITARY: '軍事階段',
+const PHASE_LABEL = { MAIN_MENU: '主選單', POLITICS: '政務', MILITARY: '軍事階段',
   COUNCIL: '評議階段', INTELLIGENCE: '情報階段', TURN_END: '回合結束' };
 
 const MapMode = Object.freeze({ FACTION: 'FACTION', DIPLOMACY: 'DIPLOMACY', TERRITORY: 'TERRITORY' });
@@ -17,7 +17,7 @@ const MAP_MODE_LABEL = { FACTION: '勢力圖', DIPLOMACY: '外交形勢圖', TER
 const DIPLOMACY_COLOR = { hostile: '#c0392b', alliance: '#2471a3', marriage: '#229954', vassal: '#7d3c98', neutral: '#9a8f7a' };
 const DIPLOMACY_LABEL = { hostile: '敵對', alliance: '同盟', marriage: '婚姻', vassal: '從屬', neutral: '中立' };
 
-// 常駐命令列 8 項（FR-CORE-003）
+// 設定選單 3 項（讀取／儲存／回到主畫面；開發者選項另加）
 const COMMAND_BAR = [
   { id: 'load', label: '讀取' }, { id: 'save', label: '儲存' },
   { id: 'main_menu', label: '回到主畫面' },
@@ -27,7 +27,7 @@ const COMMAND_BAR = [
 const POLITICS_MENU = [
   { id: 'assign_role', label: '任命', target: 'retainer', sub: ['奉行', '官職', '代官'] },
   { id: 'govern_district', label: '治理', target: 'territory', sub: [] },
-  { id: 'apply_law', label: '法令', target: 'core', sub: ['樂市樂座', '關所廢止', '檢地', '刀狩令'] },
+  { id: 'apply_law', label: '法令', target: 'core', sub: ['樂市樂座', '關所廢止', '檢地', '刀狩令', '撰錢令', '分國法', '廢止法令'] },
   { id: 'inspect_territory', label: '視察', target: 'core',
     sub: ['各郡城狀況'] }, // 點選郡城觸發事件，事件池待設計（OI-CORE-04）
   { id: 'hold_ceremony', label: '儀式', target: 'core',
@@ -35,7 +35,7 @@ const POLITICS_MENU = [
   { id: 'recruit_peasants', label: '召集', target: 'military',
     sub: ['選擇郡城'] },
   { id: 'manage_retainers', label: '任免', target: 'retainer',
-    sub: ['任免家臣', '評定忠誠', '獎賞家臣：家寶', '獎賞家臣：感謝狀', '獎賞家臣：賜字', '獎賞家臣：改姓'] },
+    sub: ['任免家臣', '功績紀錄', '評定忠誠', '獎賞家臣：家寶', '獎賞家臣：感謝狀', '獎賞家臣：賜字', '獎賞家臣：改姓'] },
   { id: 'grant_territory', label: '授予知行', target: 'territory',
     sub: ['選擇封地（郡／城）', '指定受封者', '確認知行分配'] },
 ];
@@ -101,7 +101,7 @@ class GameState {
     this.phase = GamePhase.POLITICS;
     this.mapMode = MapMode.FACTION;
     this.localProvinceId = null;
-    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，奉行眾階段開始`];
+    this.log = [`${gameData.currentYear}年${gameData.currentMonth}月 — ${gameData.scenarioName}，評定間開始`];
     return this.snapshot();
   }
   backToMainMenu() {
@@ -191,7 +191,7 @@ class GameState {
     this.data.currentMonth += 1;
     if (this.data.currentMonth > 12) { this.data.currentMonth = 1; this.data.currentYear += 1; }
     this.phase = GamePhase.POLITICS;
-    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，奉行眾階段開始`;
+    const msg = `${this.data.currentYear}年${this.data.currentMonth}月 — 第 ${this.data.currentTurn} 回合，評定間開始`;
     this.log.push(msg);
     return { steps, snapshot: this.snapshot() };
   }

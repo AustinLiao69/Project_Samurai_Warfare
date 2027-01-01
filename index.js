@@ -98,7 +98,7 @@ app.post('/api/map/exit-local', (req, res) => {
 const POLITICS_DISPATCH = {
   assign_role: (sub, body) => retainer.assignRole(game.data, body.retainerId, body.role, body),
   govern_district: (sub, body) => territory.governDistrict(game.data, body.districtId, body),
-  apply_law: (sub, body) => politics.applyLaw(game.data, body.law || sub),
+  apply_law: (sub, body) => sub === '廢止法令' || body.action === 'abolish' ? politics.abolishLaw(game.data, body.law || body.name) : politics.applyLaw(game.data, body.law || sub, body),
   inspect_territory: (sub, body) => politics.inspect(game.data, body.districtId, body),
   hold_ceremony: (sub, body) => politics.ceremony(game.data, body.kind || sub, body),
   open_council: (sub) => council.openCouncil(game.data, sub),
@@ -108,7 +108,7 @@ const POLITICS_DISPATCH = {
 };
 app.post('/api/dev/:action', (req, res) => {
   if (!requireGame(res)) return;
-  const g = gameState.get(); const f = g.factions.find(x => x.id === g.playerFactionId);
+  const g = game.data; const f = g.factions.find(x => x.id === g.playerFactionId);
   const b = req.body || {}; const r = g.retainers.find(x => x.id === b.retainerId);
   const act = req.params.action;
   if (act === 'resource') { f.gold += Number(b.gold)||0; f.militarySupply += Number(b.supply)||0; f.prestige = (f.prestige||0)+(Number(b.prestige)||0); }
@@ -193,7 +193,7 @@ app.get('/api/info/:kind', (req, res) => {
 const territoryView = (title, ids) => ({ panel: g => { const p = territory.panel(g);
   return { ...p, title, lines: title === '領國治理' ? p.lines : title === '領國財政' ? territory.financeLines(g) : title === '領國軍糧' ? territory.supplyLines(g) : [], actions: p.actions.filter(a => ids.includes(a.id)) }; },
   action: (g, id, body) => territory.action(g, id, body) });
-const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','dismiss_daikan','policy','project','lawsuit','market','temple','survey','daikan_review']),
+const MODULES = { intrigue, territory: territoryView('領國治理', ['set_tax','upgrade','pacify','assign_daikan','dismiss_daikan','policy','project','lawsuit','market','temple','survey','daikan_review','abolish_law','grant','revoke']),
   territory_finance: territoryView('領國財政', ['set_tax','budget','loan','mint']),
   territory_supply: territoryView('領國軍糧', ['buy_supply','transport','requisition']),
   military, battle_report: { panel: g => military.battleReportPanel(g),
@@ -210,6 +210,8 @@ app.post('/api/modules/:name/:action', (req, res) => {
   const m = MODULES[req.params.name];
   if (!m || !m.action) return res.status(404).json({ success: false, message: '找不到該模組操作' });
   const result = m.action(game.data, req.params.action, req.body || {});
+  if (!result.changes) result.changes = result.message || (result.success ? '執行完成' : '未執行');
+  if (!result.reportQuality) result.reportQuality = result.success ? '負責人回報：已完成並回報結果' : '負責人回報：未執行，原因如上';
   res.status(result.success ? 200 : 400).json({ ...result, panel: m.panel(game.data), snapshot: game.snapshot() });
 });
 

@@ -1,6 +1,7 @@
 'use strict';
 // 領國模組（0005 v1.1 / SRS_0005 FR-TER-001~014）：令制國→城→郡、年貢、設施升級、知行、收入結算。
 const intrigue = require('./intrigue');
+const politics = require('./politics');
 const LABEL = '領國（0005）';
 const FACILITIES = {
   agriculture: { label: '農業', names: ['村落', '農村', '農莊'], costs: [0, 100, 300], months: [0, 1, 2] },
@@ -27,6 +28,7 @@ function ensureDistrict(d) {
   if (d.holderId === undefined) d.holderId = null;
   return d;
 }
+function kokudaka(d) { return districtOutput(d) * 100; } // 石高（衍生：產出×100石，0014登記不另存）
 function districtOutput(d) { ensureDistrict(d);
   const key = TYPE_FACILITY[d.type]; const lv = key ? d.facilityLevels[key] : 1;
   return Math.round(d.output * (1 + (lv - 1) * 0.5)); }
@@ -91,7 +93,7 @@ function grantTerritory(g, territoryId, retainerId) { // FR-TER-012：郡或城�
   target.holderId = retainerId; r.territoryIds = r.territoryIds || [];
   if (!r.territoryIds.includes(territoryId)) r.territoryIds.push(territoryId);
   intrigue.applyLoyaltyDelta(g, retainerId, 15, '授予知行');
-  return { success: true, implemented: true, message: `授予${r.name}${target.name}（${kind}）知行，忠誠上升` };
+  const koku = kind === '郡' ? kokudaka(target) : null; return { success: true, implemented: true, kokudaka: koku, changes: `${target.name}知行持有人改為${r.name}，忠誠上升`, reportQuality: '筆頭家老回報：知行授予完成', message: `授予${r.name}${target.name}（${kind}${koku ? '，石高' + koku + '石' : ''}）知行，忠誠上升` };
 }
 function revokeTerritory(g, territoryId) { // FR-TER-013
   let target = null; eachDistrict(g, (d, c) => {
@@ -142,7 +144,7 @@ function supplyLines(g) { // F019 領國軍糧：目前總兵糧狀況（0013/00
 function ownDistricts(g) { const out = []; eachDistrict(g, (d, c, p) => {
   if (p.factionId === g.playerFactionId) out.push({ d: ensureDistrict(d), c, p }); }); return out; }
 module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, districtOutput,
-  setTaxRate, upgradeFacility, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict, financeLines, supplyLines,
+  setTaxRate, upgradeFacility, kokudaka, collectAll, grantTerritory, revokeTerritory, ownDistricts, ensureDistrict, financeLines, supplyLines,
   governDistrict(g, districtId, params) { params = params || {};
     if (params.action === 'set_tax') return setTaxRate(g, districtId, params.rate);
     if (params.action === 'upgrade') return upgradeFacility(g, districtId, params.category);
@@ -163,7 +165,7 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
           { name: 'districtId', label: '郡', options: dOpts },
           { name: 'category', label: '類別', options: Object.entries(FACILITIES).map(([k, v]) => ({ value: k, label: v.label })) }] },
         { id: 'grant', label: '授予知行（郡）', fields: [
-          { name: 'territoryId', label: '郡', options: dOpts },
+          { name: 'territoryId', label: '郡（石高／現持有人）', options: own.map(({ d, c }) => ({ value: d.id, label: `${c.name}・${d.name}（石高${kokudaka(d)}石，現持有人${d.holderId ? (g.retainers.find(r=>r.id===d.holderId)||{}).name : '無'}）` })) },
           { name: 'retainerId', label: '家臣', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名')
             .map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) }] },
         { id: 'pacify', label: '安撫民心（耗金100）', fields: [{ name: 'districtId', label: '郡', options: dOpts }] },
@@ -191,8 +193,10 @@ module.exports = { label: LABEL, implemented: true, FACILITIES, findDistrict, di
         { id: 'transport', label: '運輸軍糧（路線損耗）', fields: [{ name: 'fromDistrictId', label: '出發郡', options: dOpts }, { name: 'toDistrictId', label: '抵達郡', options: dOpts }, { name: 'route', label: '運輸路線', options: [{value:'陸路',label:'陸路（損耗一成）'},{value:'水路',label:'水路（損耗半成）'},{value:'山路',label:'山路（損耗兩成）'}] }, { name: 'amount', label: '數量', type: 'number', value: 100 }] },
         { id: 'requisition', label: '徵收軍糧（民心下降）', fields: [] },
         { id: 'budget', label: '預算分配', fields: [{name:'military',label:'軍事',type:'number',value:40},{name:'internal',label:'內政',type:'number',value:40},{name:'diplomacy',label:'外交',type:'number',value:20}] },
+        { id: 'abolish_law', label: '廢止法令', fields: [
+          { name: 'law', label: '法令', options: Object.keys(politics.LAWS).map(k => ({ value: k, label: `${politics.LAWS[k].category}・${k}${(g.politics && g.politics.laws || []).includes(k) ? '（已施行）' : '（未施行）'}` })) }] },
         { id: 'revoke', label: '撤回知行（郡）', fields: [
-          { name: 'territoryId', label: '郡', options: dOpts }] }],
+          { name: 'territoryId', label: '郡（石高／現持有人）', options: own.map(({ d, c }) => ({ value: d.id, label: `${c.name}・${d.name}（石高${kokudaka(d)}石，現持有人${d.holderId ? (g.retainers.find(r=>r.id===d.holderId)||{}).name : '無'}）` })) }] }],
       note: '年貢每月結算；高年貢降民心並累積叛亂風險；設施升級需建造月數。' }; },
   action(g, id, body) {
     if (id === 'set_tax') return setTaxRate(g, body.districtId, body.rate);

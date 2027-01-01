@@ -78,9 +78,23 @@ module.exports = { label: LABEL, implemented: true, LEVELS, REWARDS, levelOf, di
   applyLoyaltyDelta, applyBatchDeltas, revealLoyalty, reward, assess, checkRebellion, ensure,
   panel(g) { return { title: '謀略・忠誠評定', lines: assess(g).map(a =>
       `${a.name}（${a.rank}）：${a.level} — ${a.description}${a.knownTurn ? `（第${a.knownTurn}回合探查）` : '（未探查，初始印象）'}`),
-    actions: [{ id: 'sow', label: '離間', fields: [{name:'retainerId',label:'對象',options:g.retainers.filter(r=>r.factionId!==g.playerFactionId).map(r=>({value:r.id,label:r.name}))}] }, { id: 'rumor', label: '流言', fields: [{name:'retainerId',label:'對象',options:g.retainers.filter(r=>r.factionId!==g.playerFactionId).map(r=>({value:r.id,label:r.name}))}] }, { id: 'recruit', label: '招降', fields: [{name:'retainerId',label:'對象',options:g.retainers.filter(r=>r.factionId!==g.playerFactionId).map(r=>({value:r.id,label:r.name}))}] }, { id: 'reward', label: '獎賞家臣', fields: [
+    actions: ['sow','rumor','recruit'].map(id => ({ id, label: { sow: '離間', rumor: '流言', recruit: '招降' }[id], fields: [
+      { name: 'responsibleId', label: '負責人', options: g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名').map(r => ({ value: r.id, label: `${r.name}（${r.rank}）` })) },
+      { name: 'retainerId', label: '對象', options: g.retainers.filter(r => r.factionId !== g.playerFactionId).map(r => ({ value: r.id, label: r.name })) }] })).concat([ { id: 'reward', label: '獎賞家臣', fields: [
       { name: 'retainerId', label: '家臣', options: assess(g).map(a => ({ value: a.id, label: a.name })) },
-      { name: 'rewardType', label: '獎賞', options: Object.keys(REWARDS).map(k => ({ value: k, label: `${k}（耗金${REWARDS[k].cost}）` })) }] }],
-     note: '謀略：離間／流言。忠誠只顯示文字分級；未探查時為過期資訊，低忠誠須高階忍者（0008）揭露。' }; },
-  action(g, id, body) { if (id === 'reward') return reward(g, body.retainerId, body.rewardType); if(['sow','recruit','rumor'].includes(id)){const r=g.retainers.find(x=>x.id===body.retainerId); if(r){r.loyaltyValue=Math.max(0,(r.loyaltyValue||50)-5);} return {success:true,implemented:true,message:({sow:'離間',rumor:'流言',recruit:'招降'}[id]||id)+'執行完成，忠誠變化'};}
+      { name: 'rewardType', label: '獎賞', options: Object.keys(REWARDS).map(k => ({ value: k, label: `${k}（耗金${REWARDS[k].cost}）` })) }] }]),
+     note: '謀略：離間／流言／招降（選負責人＋對象，負責人智謀影響效果）。忠誠只顯示文字分級；未探查時為過期資訊，低忠誠須高階忍者（0008）揭露。' }; },
+  action(g, id, body) { if (id === 'reward') return reward(g, body.retainerId, body.rewardType); if(['sow','recruit','rumor'].includes(id)){
+      const resp = g.retainers.find(x => x.id === body.responsibleId);
+      if (!resp || resp.factionId !== g.playerFactionId) return { success: false, implemented: true, message: '請選擇自家負責家臣' };
+      if (resp.rank === '大名') return { success: false, implemented: true, message: '大名不可擔任謀略負責人，請選家臣' };
+      const r = g.retainers.find(x => x.id === body.retainerId);
+      if (!r) return { success: false, implemented: true, message: '請選擇對象' };
+      const delta = 3 + Math.round(((resp.eval || {}).strategy || 50) / 25);
+      r.loyaltyValue = Math.max(0, (r.loyaltyValue == null ? 50 : r.loyaltyValue) - delta);
+      const label = { sow: '離間', rumor: '流言', recruit: '招降' }[id];
+      return { success: true, implemented: true, responsibleName: resp.name,
+        changes: `${r.name}忠誠下降（負責人${resp.name}智謀影響）`,
+        reportQuality: `${resp.name}回報：${label}已執行`,
+        message: `${resp.name}負責${label}：${r.name}忠誠變化` }; }
     return { success: false, implemented: true, message: '未知操作' }; } };

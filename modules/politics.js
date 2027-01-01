@@ -4,17 +4,17 @@ const intrigue = require('./intrigue');
 const evaluation = require('./evaluation');
 const fail = m => ({ success: false, implemented: true, message: m });
 const LAWS = {
-  '樂市樂座': { cost: 300, desc: '廢除座的特權，商業郡產能+10、民心+3',
+  '樂市樂座': { category: '經濟', responsibleRole: '勘定奉行', opponents: '座商人', cost: 300, desc: '廢除座的特權，商業郡產能+10、民心+3',
     apply(g, f) { ownDistricts(g).forEach(d => { if (d.type === '商業') d.output += 10; d.loyalty = clamp(d.loyalty + 3); }); } },
-  '關所廢止': { cost: 200, desc: '撤除領內關卡，商業郡產能+5、民心+5',
+  '關所廢止': { category: '經濟', responsibleRole: '勘定奉行', opponents: '關所守衛與地方豪族', cost: 200, desc: '撤除領內關卡，商業郡產能+5、民心+5',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '商業') d.output += 5; d.loyalty = clamp(d.loyalty + 5); }); } },
-  '檢地': { cost: 400, desc: '清丈田地，農業郡產能+10、民心-5、家臣忠誠+2',
+  '檢地': { category: '內政', responsibleRole: '政務奉行', opponents: '隱田豪族', cost: 400, desc: '清丈田地，農業郡產能+10、民心-5、家臣忠誠+2',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '農業') d.output += 10; d.loyalty = clamp(d.loyalty - 5); });
       ownRetainers(g).forEach(r => intrigue.applyLoyaltyDelta(g, r.id, 2, '檢地')); } },
-  '刀狩令': { cost: 250, desc: '收繳民間兵器，軍事郡駐兵+50、民心-8',
+  '刀狩令': { category: '軍事', responsibleRole: '軍奉行', opponents: '一揆眾與寺社', cost: 250, desc: '收繳民間兵器，軍事郡駐兵+50、民心-8',
     apply(g) { ownDistricts(g).forEach(d => { if (d.type === '軍事') d.garrison += 50; d.loyalty = clamp(d.loyalty - 8); }); } },
-  '撰錢令': { cost: 150, desc: '禁用惡錢，商業產能+5', apply(g){ownDistricts(g).forEach(d=>{if(d.type==='商業')d.output+=5;});} },
-  '分國法': { cost: 350, desc: '制定分國法，民心+5', apply(g){ownDistricts(g).forEach(d=>{d.loyalty=clamp(d.loyalty+5);});} },
+  '撰錢令': { category: '經濟', responsibleRole: '勘定奉行', opponents: '惡錢流通的商人', cost: 150, desc: '禁用惡錢，商業產能+5', apply(g){ownDistricts(g).forEach(d=>{if(d.type==='商業')d.output+=5;});} },
+  '分國法': { category: '內政', responsibleRole: '政務奉行', opponents: '守舊派家臣', cost: 350, desc: '制定分國法，民心+5', apply(g){ownDistricts(g).forEach(d=>{d.loyalty=clamp(d.loyalty+5);});} },
 };
 const CEREMONIES = {
   '圍獵': { cost: 150, desc: '與家臣圍獵，全家臣忠誠+2', loyalty: 2 },
@@ -48,20 +48,26 @@ function ownRetainers(g) {
   return g.retainers.filter(r => r.factionId === g.playerFactionId && r.rank !== '大名');
 }
 function ensure(g) {
-  g.politics = g.politics || { laws: [], ceremonies: 0, inspections: 0, seed: 1560 };
+  g.politics = g.politics || { laws: [], lawResponsible: {}, ceremonies: 0, inspections: 0, seed: 1560, intel: 0 }; if (!g.politics.lawResponsible) g.politics.lawResponsible = {}; if (g.politics.intel == null) g.politics.intel = 0;
   return g.politics;
 }
 function faction(g) { return g.factions.find(f => f.id === g.playerFactionId); }
 
-function applyLaw(g, lawName) {
+function applyLaw(g, lawName, opts = {}) {
+  const responsible = opts.responsibleId ? g.retainers.find(r => r.id === opts.responsibleId) : null;
+  if (opts.responsibleId && (!responsible || responsible.factionId !== g.playerFactionId)) return fail('請選擇自家負責家臣');
+  if (responsible && responsible.rank === '大名') return fail('大名不可擔任法令負責人，請選家臣');
   const p = ensure(g), f = faction(g), law = LAWS[lawName];
   if (!law) return { success: true, implemented: true,
     message: '施行法令：' + Object.entries(LAWS).map(([n, l]) =>
-      `${n}（耗金${l.cost}${p.laws.includes(n) ? '，已施行' : ''}）${l.desc}`).join('；') };
+      `${l.category}・${n}（耗金${l.cost}，負責${l.responsibleRole}，反對者${l.opponents}${p.laws.includes(n) ? '，已施行' : ''}）${l.desc}`).join('；') };
   if (p.laws.includes(lawName)) return fail(`「${lawName}」已施行，不可重複`);
   if (f.gold < law.cost) return fail(`金錢不足（需 ${law.cost}，現有 ${f.gold}）`);
-  f.gold -= law.cost; law.apply(g, f); p.laws.push(lawName); f.laws=[...p.laws];
-  return { success: true, implemented: true, message: `施行「${lawName}」：${law.desc}` };
+  f.gold -= law.cost; law.apply(g, f); p.laws.push(lawName); f.laws=[...p.laws]; if (responsible) p.lawResponsible[lawName] = responsible.id;
+  return { success: true, implemented: true, category: law.category, cost: law.cost, opponents: law.opponents,
+    responsibleName: responsible ? responsible.name : law.responsibleRole,
+    changes: `耗金${law.cost}，${law.desc}`, reportQuality: responsible ? `${responsible.name}回報：法令已施行` : `${law.responsibleRole}回報：法令已施行`,
+    message: `施行「${lawName}」（${law.category}，負責${responsible ? responsible.name : law.responsibleRole}，反對者${law.opponents}）：${law.desc}` };
 }
 function inspect(g, districtId, opts={}) {
   const p = ensure(g), f = faction(g);
@@ -102,21 +108,21 @@ function inspect(g, districtId, opts={}) {
     choice: choice.label, changes: { morale: moraleDelta, loyalty: loyaltyDelta, intel: intelDelta },
     message: `視察${d.name}${companion ? '（隨行' + companion.name + '）' : ''}裁決：${choice.label} 【${ev.name}】${choice.desc}｜民心變化 ${fmt(moraleDelta)}（現 ${d.loyalty}）｜忠誠變化 ${fmt(loyaltyDelta)}｜情報變化 ${fmt(intelDelta)}` };
 }
-function ceremony(g, kind, opts={}) { const host=g.retainers.find(r=>r.id===opts.hostId); const scale=opts.scale==='大'?2:opts.scale==='小'?0.5:1;
+function ceremony(g, kind, opts={}) { const host=g.retainers.find(r=>r.id===opts.hostId); const invitee=opts.inviteeId?g.retainers.find(r=>r.id===opts.inviteeId):null; if(opts.inviteeId&&(!invitee||invitee.factionId!==g.playerFactionId)) return fail('請選擇自家邀請對象'); const scale=opts.scale==='大'?2:opts.scale==='小'?0.5:1;
   const p = ensure(g), f = faction(g), c = CEREMONIES[kind];
   if (!c) return fail(`典禮須為 ${Object.keys(CEREMONIES).join('／')}`);
   const cost=Math.round(c.cost*scale); if (f.gold < cost) return fail(`金錢不足（需 ${cost}，現有 ${f.gold}）`);
   f.gold -= cost; p.ceremonies++;
   const hostBonus = host ? Math.round(((host.eval || {}).charisma || 50) / 25) : 0;
   const loyaltyDelta = c.loyalty ? Math.max(1, Math.round(c.loyalty * scale)) + (hostBonus >= 3 ? 1 : 0) : 0;
-  if (loyaltyDelta) ownRetainers(g)
-    .filter(r => !c.ranks || c.ranks.includes(r.rank))
+  if (loyaltyDelta) (invitee ? [invitee].filter(r => r.rank !== '大名') : ownRetainers(g)
+    .filter(r => !c.ranks || c.ranks.includes(r.rank)))
     .forEach(r => intrigue.applyLoyaltyDelta(g, r.id, loyaltyDelta, kind));
   const moraleDelta = c.morale ? Math.round(c.morale * scale) : 0;
   if (moraleDelta) ownDistricts(g).forEach(d => { d.loyalty = clamp(d.loyalty + moraleDelta); });
   if (host) evaluation.recordAction(g, host.id, 'charisma', true);
   if (c.agency) { g.intelligence = g.intelligence || { agencyLevel: 1 }; g.intelligence.agencyLevel = (g.intelligence.agencyLevel || 1) + 1; }
-  return { success: true, implemented: true, cost, loyaltyDelta, moraleDelta, message: `舉行「${kind}」${host?'主持人'+host.name+'（魅力加成）':''}規模${opts.scale||'中'}，耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}：${c.desc}` };
+  return { success: true, implemented: true, cost, loyaltyDelta, moraleDelta, inviteeName: invitee ? invitee.name : null, changes: `耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}`, reportQuality: host ? `${host.name}回報：儀式完成` : '主持人回報：儀式完成', message: `舉行「${kind}」${host?'主持人'+host.name+'（魅力加成）':''}${invitee?'，邀請對象'+invitee.name:''}規模${opts.scale||'中'}，耗金${cost}，忠誠變化+${loyaltyDelta}，民心變化+${moraleDelta}：${c.desc}` };
 }
-function abolishLaw(g,name){const p=ensure(g); if(!p.laws.includes(name)) return fail('該法令未施行'); p.laws=p.laws.filter(x=>x!==name); const f=g.factions.find(x=>x.id===g.playerFactionId); if(f) f.laws=[...p.laws]; ownDistricts(g).forEach(d=>d.loyalty=clamp(d.loyalty-2)); return {success:true,implemented:true,message:`廢止「${name}」，民心略降`};}
+function abolishLaw(g,name){const p=ensure(g); if(!p.laws.includes(name)) return fail('該法令未施行'); p.laws=p.laws.filter(x=>x!==name); delete p.lawResponsible[name]; const f=g.factions.find(x=>x.id===g.playerFactionId); if(f) f.laws=[...p.laws]; ownDistricts(g).forEach(d=>d.loyalty=clamp(d.loyalty-2)); return {success:true,implemented:true,message:`廢止「${name}」，民心略降`};}
 module.exports = { LAWS, CEREMONIES, INSPECT_EVENTS, applyLaw, inspect, ceremony, abolishLaw };
